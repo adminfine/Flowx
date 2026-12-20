@@ -1,6 +1,7 @@
-const express = require("express");
-const cors = require("cors");
-const admin = require("firebase-admin");
+import express from "express";
+import cors from "cors";
+import admin from "firebase-admin";
+import { ethers } from "ethers";
 
 const app = express();
 app.use(cors());
@@ -11,6 +12,13 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || "";
 const DATABASE_URL =
   process.env.FIREBASE_DATABASE_URL ||
   "https://flowx-fc0bf-default-rtdb.asia-southeast1.firebasedatabase.app";
+
+const BSC_RPC_URL = process.env.BSC_RPC_URL || "https://bsc-dataseed.binance.org/";
+const USDT_BEP20_CONTRACT = (
+  process.env.USDT_BEP20_CONTRACT || "0x55d398326f99059fF775485246999027B3197955"
+).toLowerCase();
+const TREASURY_BEP20_ADDRESS = (process.env.TREASURY_BEP20_ADDRESS || "").toLowerCase();
+const TRANSFER_TOPIC = ethers.id("Transfer(address,address,uint256)").toLowerCase();
 
 function initFirebaseAdmin() {
   if (admin.apps.length) return admin.app();
@@ -47,10 +55,9 @@ async function verifyFirebaseUser(req, res, next) {
     if (!match) {
       return res.status(401).json({ ok: false, error: "Missing Bearer token" });
     }
-    const decoded = await admin.auth().verifyIdToken(match[1]);
-    req.user = decoded;
+    req.user = await admin.auth().verifyIdToken(match[1]);
     return next();
-  } catch (err) {
+  } catch {
     return res.status(401).json({ ok: false, error: "Invalid Firebase ID token" });
   }
 }
@@ -63,8 +70,8 @@ function round4(n) {
   return Number(Number(n || 0).toFixed(4));
 }
 
-app.get("/health", (req, res) => {
-  res.json({ ok: true, service: "flowx-betx-backend", ts: Date.now() });
+app.get("/health", (_req, res) => {
+  res.json({ ok: true, service: "betx-p2p-backend", ts: Date.now() });
 });
 
 // Transfer BetX Casino balance -> Flowx P2P availableBalance
@@ -76,10 +83,9 @@ app.post("/api/wallet/transfer-to-p2p", verifyFirebaseUser, async (req, res) => 
       return res.status(400).json({ ok: false, error: "Minimum transfer is 100 points" });
     }
 
-    const userBalRef = db.ref(`users/${uid}/balance`);
-    const txRes = await userBalRef.transaction((cur) => {
+    const txRes = await db.ref(`users/${uid}/balance`).transaction((cur) => {
       const current = Number(cur || 0);
-      if (current < amount) return; // abort
+      if (current < amount) return;
       return round2(current - amount);
     });
 
@@ -87,14 +93,14 @@ app.post("/api/wallet/transfer-to-p2p", verifyFirebaseUser, async (req, res) => 
       return res.status(400).json({ ok: false, error: "Insufficient BetX balance" });
     }
 
-    const walletRef = db.ref(`wallets/${uid}`);
-    await walletRef.transaction((w) => {
+    await db.ref(`wallets/${uid}`).transaction((w) => {
       const cur = w || { availableBalance: 0, lockedWithdrawalBalance: 0 };
-      return Object.assign({}, cur, {
+      return {
+        ...cur,
         availableBalance: round2(Number(cur.availableBalance || 0) + amount),
         lockedWithdrawalBalance: round2(Number(cur.lockedWithdrawalBalance || 0)),
         updatedAt: Date.now()
-      });
+      };
     });
 
     const txId = `trf_${Date.now()}`;
@@ -119,7 +125,7 @@ app.post("/api/wallet/transfer-to-p2p", verifyFirebaseUser, async (req, res) => 
   }
 });
 
-// Seller locks P2P points in escrow & publishes an offer
+// Seller locks P2P points in escrow & publishes an offer (3% seller fee)
 app.post("/api/p2p/offers", async (req, res) => {
   try {
     const sellerUid = String(req.body.sellerUid || "").trim();
@@ -131,16 +137,16 @@ app.post("/api/p2p/offers", async (req, res) => {
       return res.status(400).json({ ok: false, error: "Invalid offer parameters" });
     }
 
-    const walletRef = db.ref(`wallets/${sellerUid}`);
-    const txRes = await walletRef.transaction((w) => {
+    const txRes = await db.ref(`wallets/${sellerUid}`).transaction((w) => {
       const cur = w || { availableBalance: 0, lockedWithdrawalBalance: 0 };
       const avail = Number(cur.availableBalance || 0);
       if (avail < points) return;
-      return Object.assign({}, cur, {
+      return {
+        ...cur,
         availableBalance: round2(avail - points),
         lockedWithdrawalBalance: round2(Number(cur.lockedWithdrawalBalance || 0) + points),
         updatedAt: Date.now()
-      });
+      };
     });
 
     if (!txRes.committed) {
@@ -172,7 +178,7 @@ app.post("/api/p2p/offers", async (req, res) => {
   }
 });
 
-// Buyer takes an open offer & submits UTR / txHash proof
+// Buyer takes an open offer & submits UTR / txHash proof (0% buyer fee)
 app.post("/api/p2p/offers/:offerId/take", async (req, res) => {
   try {
     const offerId = String(req.params.offerId || "").trim();
@@ -190,8 +196,9 @@ app.post("/api/p2p/offers/:offerId/take", async (req, res) => {
     }
 
     const proofKey = proof.replace(/[^A-Za-z0-9_-]/g, "_");
-    const proofRef = db.ref(`processed_proofs/${proofKey}`);
-    const proofTx = await proofRef.transaction((existing) => existing || { offerId, buyerUid, createdAt: Date.now() });
+    const proofTx = await db.ref(`processed_proofs/${proofKey}`).transaction((existing) =>
+      existing || { offerId, buyerUid, createdAt: Date.now() }
+    );
     if (!proofTx.committed) {
       return res.status(409).json({ ok: false, error: "Duplicate proof already submitted" });
     }
@@ -220,7 +227,80 @@ app.post("/api/p2p/offers/:offerId/take", async (req, res) => {
   }
 });
 
-// Admin: adjust casino balance (and optionally P2P wallet) via Admin SDK
+// Verify BEP-20 USDT deposit on BSC and credit BetX balance once
+app.post("/api/crypto/verify-deposit", verifyFirebaseUser, async (req, res) => {
+  try {
+    const uid = req.user.uid;
+    const txHash = String(req.body.txHash || "").trim().toLowerCase();
+    const usdtRateInr = Number(req.body.usdtRateInr || 92.5);
+
+    if (!/^0x[a-f0-9]{64}$/.test(txHash)) {
+      return res.status(400).json({ ok: false, error: "Invalid BEP-20 txHash" });
+    }
+    if (!TREASURY_BEP20_ADDRESS) {
+      return res.status(500).json({ ok: false, error: "TREASURY_BEP20_ADDRESS not configured" });
+    }
+
+    const provider = new ethers.JsonRpcProvider(BSC_RPC_URL);
+    const [receipt, latestBlock] = await Promise.all([
+      provider.getTransactionReceipt(txHash),
+      provider.getBlockNumber()
+    ]);
+
+    if (!receipt || receipt.status !== 1) {
+      return res.status(400).json({ ok: false, error: "Transaction not confirmed on BSC" });
+    }
+    const confirmations = latestBlock - receipt.blockNumber + 1;
+    if (confirmations < 3) {
+      return res.status(400).json({ ok: false, error: `Waiting for confirmations (${confirmations}/3)` });
+    }
+
+    let creditedUsdt = 0;
+    for (const log of receipt.logs || []) {
+      if (
+        String(log.address || "").toLowerCase() === USDT_BEP20_CONTRACT &&
+        String(log.topics?.[0] || "").toLowerCase() === TRANSFER_TOPIC &&
+        log.topics.length >= 3
+      ) {
+        const toAddr = `0x${String(log.topics[2]).slice(-40)}`.toLowerCase();
+        if (toAddr === TREASURY_BEP20_ADDRESS) {
+          creditedUsdt += Number(ethers.formatUnits(log.data, 18));
+        }
+      }
+    }
+
+    if (creditedUsdt <= 0) {
+      return res.status(400).json({ ok: false, error: "No USDT transfer to treasury found in tx" });
+    }
+
+    const txKey = txHash.slice(2);
+    const dedupTx = await db.ref(`processed_tx_hashes/${txKey}`).transaction((existing) =>
+      existing || { uid, usdt: round4(creditedUsdt), createdAt: Date.now() }
+    );
+    if (!dedupTx.committed) {
+      return res.status(409).json({ ok: false, error: "Transaction already credited" });
+    }
+
+    const creditPoints = round2(creditedUsdt * usdtRateInr);
+    await db.ref(`users/${uid}/balance`).transaction((cur) => round2(Number(cur || 0) + creditPoints));
+
+    await db.ref(`users/${uid}/transactions/dep_${txKey.slice(0, 12)}`).set({
+      id: `dep_${txKey.slice(0, 12)}`,
+      uid,
+      type: "USDT BEP-20 Deposit",
+      amount: creditPoints,
+      ref: txHash,
+      status: "Completed",
+      createdAt: Date.now()
+    });
+
+    return res.json({ ok: true, txHash, usdt: round4(creditedUsdt), creditedPoints });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Admin: adjust casino balance (and optionally P2P wallet)
 app.post("/api/admin/wallet/adjust", requireAdminToken, async (req, res) => {
   try {
     const uid = String(req.body.uid || "").trim();
@@ -232,8 +312,7 @@ app.post("/api/admin/wallet/adjust", requireAdminToken, async (req, res) => {
       return res.status(400).json({ ok: false, error: "Invalid uid or delta" });
     }
 
-    const userBalRef = db.ref(`users/${uid}/balance`);
-    const txRes = await userBalRef.transaction((cur) => {
+    const txRes = await db.ref(`users/${uid}/balance`).transaction((cur) => {
       const next = round2(Number(cur || 0) + delta);
       return next < 0 ? cur : next;
     });
@@ -277,32 +356,32 @@ app.post("/api/admin/orders/:orderId/action", requireAdminToken, async (req, res
     }
 
     const orderRef = db.ref(`p2p_orders/${orderId}`);
-    const snap = await orderRef.once("value");
-    const order = snap.val();
+    const order = (await orderRef.once("value")).val();
     if (!order || order.status !== "pending_verification") {
       return res.status(400).json({ ok: false, error: "Order not pending verification" });
     }
 
     const pts = round2(order.points);
-    const sellerRef = db.ref(`wallets/${order.sellerUid}`);
-
-    await sellerRef.transaction((w) => {
+    await db.ref(`wallets/${order.sellerUid}`).transaction((w) => {
       const cur = w || { availableBalance: 0, lockedWithdrawalBalance: 0 };
       const locked = Math.max(0, round2(Number(cur.lockedWithdrawalBalance || 0) - pts));
-      const avail = action === "reject" ? round2(Number(cur.availableBalance || 0) + pts) : round2(Number(cur.availableBalance || 0));
-      return Object.assign({}, cur, { availableBalance: avail, lockedWithdrawalBalance: locked, updatedAt: Date.now() });
+      const avail =
+        action === "reject"
+          ? round2(Number(cur.availableBalance || 0) + pts)
+          : round2(Number(cur.availableBalance || 0));
+      return { ...cur, availableBalance: avail, lockedWithdrawalBalance: locked, updatedAt: Date.now() };
     });
 
     if (action === "approve") {
-      await db.ref(`wallets/${order.buyerUid}/availableBalance`).transaction((cur) => {
-        return round2(Number(cur || 0) + pts);
-      });
+      await db.ref(`wallets/${order.buyerUid}/availableBalance`).transaction((cur) =>
+        round2(Number(cur || 0) + pts)
+      );
 
       const poolKey = order.rail === "usdt" ? "usdtPool" : "inrPool";
       const feeAdd = order.rail === "usdt" ? round4(order.feeAmount) : round2(order.feeAmount);
-      await db.ref(`admin_fees/${poolKey}`).transaction((cur) => {
-        return order.rail === "usdt" ? round4(Number(cur || 0) + feeAdd) : round2(Number(cur || 0) + feeAdd);
-      });
+      await db.ref(`admin_fees/${poolKey}`).transaction((cur) =>
+        order.rail === "usdt" ? round4(Number(cur || 0) + feeAdd) : round2(Number(cur || 0) + feeAdd)
+      );
 
       await db.ref(`p2p_offers/${order.offerId}/status`).set("completed");
       await orderRef.update({ status: "approved", resolvedAt: Date.now() });
@@ -330,8 +409,7 @@ app.post("/api/admin/fees/withdraw-usdt", requireAdminToken, async (req, res) =>
       return res.status(400).json({ ok: false, error: "Invalid payout parameters" });
     }
 
-    const poolRef = db.ref(`admin_fees/${sourcePool}`);
-    const txRes = await poolRef.transaction((cur) => {
+    const txRes = await db.ref(`admin_fees/${sourcePool}`).transaction((cur) => {
       const current = Number(cur || 0);
       if (current < amount) return;
       return sourcePool === "usdtPool" ? round4(current - amount) : round2(current - amount);
@@ -362,5 +440,5 @@ app.post("/api/admin/fees/withdraw-usdt", requireAdminToken, async (req, res) =>
 });
 
 app.listen(PORT, () => {
-  console.log(`Flowx/BetX server listening on port ${PORT}`);
+  console.log(`BetX / Flowx backend running on :${PORT}`);
 });
