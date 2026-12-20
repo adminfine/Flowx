@@ -52,10 +52,17 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-    const db = getDatabase(initializeApp({
-      apiKey: "YOUR_API_KEY",
-      databaseURL: "https://YOUR_PROJECT-default-rtdb.firebaseio.com"
-    }));
+    const firebaseConfig = {
+      apiKey: "AIzaSyBJJtGTtvfEHgfwdDwmtCgZUwu_f5Ljf6s",
+      authDomain: "flowx-fc0bf.firebaseapp.com",
+      databaseURL: "https://flowx-fc0bf-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "flowx-fc0bf",
+      storageBucket: "flowx-fc0bf.firebasestorage.app",
+      messagingSenderId: "991569860443",
+      appId: "1:991569860443:web:f6a2eed26a7b1de9e5ec7e"
+    };
+
+    const db = getDatabase(initializeApp(firebaseConfig));
 
     onValue(ref(db, "admin_fees"), (snap) => {
       const f = snap.val() || {};
