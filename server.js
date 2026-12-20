@@ -8,7 +8,7 @@ app.use(cors());
 app.use(express.json({ limit: "2mb" }));
 
 const PORT = process.env.PORT || 10000;
-const ADMIN_TOKEN = process.env.ADMIN_TOKEN || "";
+const ADMIN_TOKEN = String(process.env.ADMIN_TOKEN || "").trim();
 const DATABASE_URL =
   process.env.FIREBASE_DATABASE_URL ||
   "https://flowx-fc0bf-default-rtdb.asia-southeast1.firebasedatabase.app";
@@ -24,7 +24,8 @@ function initFirebaseAdmin() {
   if (admin.apps.length) return admin.app();
 
   if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
-    const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
+    const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON.trim();
+    const serviceAccount = JSON.parse(raw);
     return admin.initializeApp({
       credential: admin.credential.cert(serviceAccount),
       databaseURL: DATABASE_URL
@@ -40,8 +41,16 @@ function initFirebaseAdmin() {
 initFirebaseAdmin();
 const db = admin.database();
 
+function round2(n) {
+  return Number(Number(n || 0).toFixed(2));
+}
+
+function round4(n) {
+  return Number(Number(n || 0).toFixed(4));
+}
+
 function requireAdminToken(req, res, next) {
-  const token = String(req.headers["x-admin-token"] || "");
+  const token = String(req.headers["x-admin-token"] || "").trim();
   if (!ADMIN_TOKEN || token !== ADMIN_TOKEN) {
     return res.status(401).json({ ok: false, error: "Unauthorized admin token" });
   }
@@ -62,12 +71,63 @@ async function verifyFirebaseUser(req, res, next) {
   }
 }
 
-function round2(n) {
-  return Number(Number(n || 0).toFixed(2));
+async function resolveUserUid(rawUid, rawUsername) {
+  const direct = String(rawUid || "").trim();
+  if (direct) return direct;
+
+  const target = String(rawUsername || "").toLowerCase().trim();
+  if (!target) return "";
+
+  const snap = await db.ref("users").once("value");
+  const usersObj = snap.val() || {};
+  const exactKey = Object.keys(usersObj).find((k) => {
+    const u = usersObj[k] || {};
+    return (
+      k.toLowerCase() === target ||
+      String(u.email || "").toLowerCase() === target ||
+      String(u.username || "").toLowerCase() === target
+    );
+  });
+  return exactKey || "";
 }
 
-function round4(n) {
-  return Number(Number(n || 0).toFixed(4));
+async function creditWalletBoth(uid, delta, syncP2p = true) {
+  const balTx = await db.ref(`users/${uid}/balance`).transaction((cur) => {
+    const next = round2(Number(cur || 0) + delta);
+    if (next < 0) return; // abort if deduction exceeds balance
+    return next;
+  });
+
+  if (!balTx.committed) {
+    return { ok: false, error: "Insufficient casino balance for deduction" };
+  }
+
+  let walletBalance = null;
+  if (syncP2p) {
+    const wTx = await db.ref(`wallets/${uid}`).transaction((w) => {
+      const cur = w || { availableBalance: 0, lockedWithdrawalBalance: 0 };
+      const next = round2(Number(cur.availableBalance || 0) + delta);
+      if (next < 0) return;
+      return {
+        ...cur,
+        availableBalance: next,
+        lockedWithdrawalBalance: round2(Number(cur.lockedWithdrawalBalance || 0)),
+        updatedAt: Date.now()
+      };
+    });
+    if (!wTx.committed) {
+      // Roll back casino balance if P2P wallet deduction failed
+      await db.ref(`users/${uid}/balance`).transaction((cur) => round2(Number(cur || 0) - delta));
+      return { ok: false, error: "Insufficient P2P wallet balance for deduction" };
+    }
+    walletBalance = round2(wTx.snapshot.val()?.availableBalance || 0);
+  }
+
+  return {
+    ok: true,
+    balance: round2(balTx.snapshot.val() || 0),
+    walletBalance
+  };
 }
 
 app.get("/health", (_req, res) => {
@@ -189,21 +249,21 @@ app.post("/api/p2p/offers/:offerId/take", async (req, res) => {
       return res.status(400).json({ ok: false, error: "buyerUid and valid proof are required" });
     }
 
-    const offerSnap = await db.ref(`p2p_offers/${offerId}`).once("value");
-    const offer = offerSnap.val();
+    const offerRef = db.ref(`p2p_offers/${offerId}`);
+    const offer = (await offerRef.once("value")).val();
     if (!offer || offer.status !== "open") {
       return res.status(400).json({ ok: false, error: "Offer is no longer open" });
     }
 
     const proofKey = proof.replace(/[^A-Za-z0-9_-]/g, "_");
-    const proofTx = await db.ref(`processed_proofs/${proofKey}`).transaction((existing) =>
-      existing || { offerId, buyerUid, createdAt: Date.now() }
+    const proofTx = await db.ref(`processed_proofs/${proofKey}`).transaction(
+      (existing) => existing || { offerId, buyerUid, createdAt: Date.now() }
     );
     if (!proofTx.committed) {
       return res.status(409).json({ ok: false, error: "Duplicate proof already submitted" });
     }
 
-    await db.ref(`p2p_offers/${offerId}`).update({ status: "locked", buyerUid, lockedAt: Date.now() });
+    await offerRef.update({ status: "locked", buyerUid, lockedAt: Date.now() });
 
     const orderId = `ord_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const order = {
@@ -274,8 +334,8 @@ app.post("/api/crypto/verify-deposit", verifyFirebaseUser, async (req, res) => {
     }
 
     const txKey = txHash.slice(2);
-    const dedupTx = await db.ref(`processed_tx_hashes/${txKey}`).transaction((existing) =>
-      existing || { uid, usdt: round4(creditedUsdt), createdAt: Date.now() }
+    const dedupTx = await db.ref(`processed_tx_hashes/${txKey}`).transaction(
+      (existing) => existing || { uid, usdt: round4(creditedUsdt), createdAt: Date.now() }
     );
     if (!dedupTx.committed) {
       return res.status(409).json({ ok: false, error: "Transaction already credited" });
@@ -300,6 +360,61 @@ app.post("/api/crypto/verify-deposit", verifyFirebaseUser, async (req, res) => {
   }
 });
 
+// Admin: approve/reject deposit or withdrawal request & sync Casino + P2P
+app.post("/api/admin/requests/:reqId/action", requireAdminToken, async (req, res) => {
+  try {
+    const reqId = String(req.params.reqId || "").trim();
+    const action = req.body.action === "approve" ? "approve" : req.body.action === "reject" ? "reject" : "";
+    const syncP2p = req.body.syncP2p !== false;
+
+    if (!reqId || !action) {
+      return res.status(400).json({ ok: false, error: "reqId and action are required" });
+    }
+
+    const reqRef = db.ref(`pendingRequests/${reqId}`);
+    const item = (await reqRef.once("value")).val();
+    if (!item || item.status !== "Pending") {
+      return res.status(400).json({ ok: false, error: "Request is not Pending" });
+    }
+
+    const uid = await resolveUserUid(item.uid, item.username);
+    const amount = round2(item.amount);
+    if (!uid || !Number.isFinite(amount) || amount <= 0) {
+      return res.status(400).json({ ok: false, error: "Request missing valid uid or amount" });
+    }
+
+    const nextStatus = action === "approve" ? "Completed" : "Rejected";
+    let result = { ok: true, balance: null, walletBalance: null };
+
+    if (action === "approve" && item.type === "Deposit") {
+      result = await creditWalletBoth(uid, amount, syncP2p);
+      if (!result.ok) return res.status(400).json(result);
+    } else if (action === "reject" && item.type === "Withdraw") {
+      result = await creditWalletBoth(uid, amount, false);
+      if (!result.ok) return res.status(400).json(result);
+    }
+
+    const resolvedAt = Date.now();
+    await reqRef.update({ uid, status: nextStatus, resolvedAt });
+    await db
+      .ref(`users/${uid}/transactions/${reqId}`)
+      .update({ status: nextStatus, resolvedAt })
+      .catch(() => {});
+
+    return res.json({
+      ok: true,
+      reqId,
+      uid,
+      status: nextStatus,
+      balance: result.balance,
+      walletBalance: result.walletBalance,
+      syncedP2p: action === "approve" && item.type === "Deposit" && syncP2p
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 // Admin: adjust casino balance (and optionally P2P wallet)
 app.post("/api/admin/wallet/adjust", requireAdminToken, async (req, res) => {
   try {
@@ -312,21 +427,8 @@ app.post("/api/admin/wallet/adjust", requireAdminToken, async (req, res) => {
       return res.status(400).json({ ok: false, error: "Invalid uid or delta" });
     }
 
-    const txRes = await db.ref(`users/${uid}/balance`).transaction((cur) => {
-      const next = round2(Number(cur || 0) + delta);
-      return next < 0 ? cur : next;
-    });
-
-    if (!txRes.committed) {
-      return res.status(400).json({ ok: false, error: "Insufficient balance for deduction" });
-    }
-
-    if (syncP2p) {
-      await db.ref(`wallets/${uid}/availableBalance`).transaction((cur) => {
-        const next = round2(Number(cur || 0) + delta);
-        return next < 0 ? cur : next;
-      });
-    }
+    const result = await creditWalletBoth(uid, round2(delta), syncP2p);
+    if (!result.ok) return res.status(400).json(result);
 
     const txId = `adm_${Date.now()}`;
     await db.ref(`users/${uid}/transactions/${txId}`).set({
@@ -334,13 +436,18 @@ app.post("/api/admin/wallet/adjust", requireAdminToken, async (req, res) => {
       uid,
       type: delta > 0 ? "Admin Credit" : "Admin Debit",
       username: uid,
-      amount: Math.abs(delta),
+      amount: Math.abs(round2(delta)),
       ref: note,
       status: "Completed",
       createdAt: Date.now()
     });
 
-    return res.json({ ok: true, uid, balance: round2(txRes.snapshot.val() || 0) });
+    return res.json({
+      ok: true,
+      uid,
+      balance: result.balance,
+      walletBalance: result.walletBalance
+    });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }
