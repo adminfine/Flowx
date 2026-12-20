@@ -9,9 +9,10 @@
     * { box-sizing:border-box; }
     body { margin:0; padding:14px 12px 40px; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; }
     .wrap { max-width:540px; margin:0 auto; }
-    .topbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
-    .brand { font-size:18px; font-weight:800; letter-spacing:-0.3px; }
+    .topbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+    .brand { font-size:18px; font-weight:800; }
     .brand span { color:var(--green); }
+    .nav-link { display:block; text-align:center; padding:10px 12px; margin-bottom:12px; border-radius:10px; background:#0d2417; border:1px solid #10b98166; color:#34d399; font-weight:700; text-decoration:none; font-size:13px; }
     .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
     .wallet { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
     .stat { background:#0b0f18; border:1px solid var(--line); border-radius:10px; padding:10px; }
@@ -50,7 +51,8 @@
       <button id="logoutBtn" class="btn-ghost btn-sm" style="display:none;" onclick="logout()">Logout</button>
     </div>
 
-    <!-- AUTH SCREEN -->
+    <a class="nav-link" href="./casino/index.html">Open BetX Casino &amp; Transfer Points →</a>
+
     <div id="authCard" class="card">
       <strong>Login or Create Account</strong>
       <div class="meta">Sign in to trade P2P points securely with your own wallet.</div>
@@ -63,19 +65,12 @@
       <div id="authMsg" class="meta" style="color:var(--red);"></div>
     </div>
 
-    <!-- APP SHELL (SHOWN AFTER LOGIN) -->
     <div id="appShell" style="display:none;">
       <div class="card">
         <div class="meta" id="whoami" style="margin-bottom:8px;"></div>
         <div class="wallet">
-          <div class="stat">
-            <div class="lbl">Available Balance</div>
-            <div class="val" id="balAvail" style="color:var(--green);">0 pts</div>
-          </div>
-          <div class="stat">
-            <div class="lbl">Locked in Escrow</div>
-            <div class="val" id="balLock" style="color:var(--amber);">0 pts</div>
-          </div>
+          <div class="stat"><div class="lbl">Available Balance</div><div class="val" id="balAvail" style="color:var(--green);">0 pts</div></div>
+          <div class="stat"><div class="lbl">Locked in Escrow</div><div class="val" id="balLock" style="color:var(--amber);">0 pts</div></div>
         </div>
       </div>
 
@@ -85,7 +80,6 @@
         <button id="tOrd" class="tab" onclick="switchTab('ord')">My Orders</button>
       </div>
 
-      <!-- BUYER VIEW: 0% FEE SHOWN -->
       <div id="buyBox" class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <strong>Live Offers</strong>
@@ -99,27 +93,23 @@
         <div id="liveFeed" class="meta" style="margin-top:10px;">Syncing live offers...</div>
       </div>
 
-      <!-- SELLER VIEW: 3% FEE CLEARLY SHOWN -->
       <div id="sellBox" class="card" style="display:none;">
-        <strong>Sell Points & Withdraw</strong>
+        <strong>Sell Points &amp; Withdraw</strong>
         <select id="sellerRail" onchange="calcSeller()">
           <option value="inr">INR (UPI / Bank — 1 pt = ₹1)</option>
           <option value="usdt">BEP-20 USDT (100 pts = 1 USDT)</option>
         </select>
-        <input id="sellerPts" type="number" min="100" step="50" value="1000" placeholder="Points to sell" oninput="calcSeller()" />
+        <input id="sellerPts" type="number" min="100" step="50" value="1000" oninput="calcSeller()" />
         <input id="sellerDest" placeholder="Your UPI / Bank or 0x... BEP-20 address" />
-
         <div class="box">
           <div class="row"><span>Withdrawal Value</span><strong id="sGross">₹1,000.00</strong></div>
           <div class="row"><span>Platform Fee (3%)</span><strong id="sFee" style="color:var(--amber);">-₹30.00</strong></div>
           <div class="row"><span>Net Payout Received</span><strong id="sNet" style="color:var(--green);">₹970.00</strong></div>
         </div>
-
-        <button class="btn-red" onclick="postOffer()">Lock Points & Request Withdrawal</button>
+        <button class="btn-red" onclick="postOffer()">Lock Points &amp; Request Withdrawal</button>
         <div id="sellerMsg" class="meta"></div>
       </div>
 
-      <!-- MY ORDERS TAB -->
       <div id="ordBox" class="card" style="display:none;">
         <strong>My Trade History</strong>
         <div id="myOrders" class="meta" style="margin-top:8px;">No orders yet.</div>
@@ -132,9 +122,7 @@
     import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-    // REPLACE WITH YOUR LIVE RENDER URL (no trailing slash)
-    const API_BASE = "https://YOUR-SERVICE.onrender.com";
-
+    const API_BASE = "https://YOUR-SERVICE.onrender.com".replace(/\/+$/, "");
     const firebaseConfig = {
       apiKey: "AIzaSyBJJtGTtvfEHgfwdDwmtCgZUwu_f5Ljf6s",
       authDomain: "flowx-fc0bf.firebaseapp.com",
@@ -148,10 +136,7 @@
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getDatabase(app);
-
-    let currentUser = null;
-    let railFilter = "all";
-    let allOffers = [];
+    let currentUser = null, railFilter = "all", allOffers = [];
 
     window.authAction = async (mode) => {
       const email = document.getElementById("authEmail").value.trim();
@@ -161,17 +146,14 @@
       try {
         if (mode === "signup") await createUserWithEmailAndPassword(auth, email, pass);
         else await signInWithEmailAndPassword(auth, email, pass);
-      } catch (e) {
-        msg.textContent = e.message;
-      }
+      } catch (e) { msg.textContent = e.message; }
     };
-
     window.logout = () => signOut(auth);
 
     window.switchTab = (t) => {
-      document.getElementById("buyBox").style.display = t === "buy" ? "block" : "none";
-      document.getElementById("sellBox").style.display = t === "sell" ? "block" : "none";
-      document.getElementById("ordBox").style.display = t === "ord" ? "block" : "none";
+      ["buy", "sell", "ord"].forEach((k) => {
+        document.getElementById(k === "buy" ? "buyBox" : k === "sell" ? "sellBox" : "ordBox").style.display = k === t ? "block" : "none";
+      });
       document.getElementById("tBuy").className = "tab" + (t === "buy" ? " active-buy" : "");
       document.getElementById("tSell").className = "tab" + (t === "sell" ? " active-sell" : "");
       document.getElementById("tOrd").className = "tab" + (t === "ord" ? " active-ord" : "");
@@ -205,15 +187,7 @@
       if (!list.length) { el.innerHTML = "No open offers right now."; return; }
       el.innerHTML = list.map((o) => {
         const unit = o.rail === "usdt" ? " USDT" : " INR";
-        return `
-          <div class="item">
-            <div>
-              <strong>Get ${Number(o.points).toLocaleString()} pts</strong>
-              <div class="meta">Pay ${o.payAmount}${unit} · ${o.rail.toUpperCase()}</div>
-            </div>
-            <button class="btn-green btn-sm" onclick="takeOffer('${o.offerId}')">Buy</button>
-          </div>
-        `;
+        return `<div class="item"><div><strong>Get ${Number(o.points).toLocaleString()} pts</strong><div class="meta">Pay ${o.payAmount}${unit} · ${o.rail.toUpperCase()}</div></div><button class="btn-green btn-sm" onclick="takeOffer('${o.offerId}')">Buy</button></div>`;
       }).join("");
     }
 
@@ -223,43 +197,21 @@
       document.getElementById("appShell").style.display = user ? "block" : "none";
       document.getElementById("logoutBtn").style.display = user ? "block" : "none";
       if (!user) return;
-
       document.getElementById("whoami").textContent = `${user.email} · UID: ${user.uid.slice(0, 10)}...`;
-
-      // Live Wallet Balance
       onValue(ref(db, `wallets/${user.uid}`), (snap) => {
         const w = snap.val() || {};
         document.getElementById("balAvail").textContent = `${Number(w.availableBalance || 0).toLocaleString()} pts`;
         document.getElementById("balLock").textContent = `${Number(w.lockedWithdrawalBalance || 0).toLocaleString()} pts`;
       });
-
-      // Live Open Offers
-      onValue(ref(db, "p2p_offers"), (snap) => {
-        allOffers = Object.values(snap.val() || {});
-        renderOffers();
-      });
-
-      // My Order History
+      onValue(ref(db, "p2p_offers"), (snap) => { allOffers = Object.values(snap.val() || {}); renderOffers(); });
       onValue(ref(db, "p2p_orders"), (snap) => {
-        const mine = Object.values(snap.val() || {})
-          .filter((o) => o && (o.buyerUid === user.uid || o.sellerUid === user.uid))
-          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        const mine = Object.values(snap.val() || {}).filter((o) => o && (o.buyerUid === user.uid || o.sellerUid === user.uid)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
         const el = document.getElementById("myOrders");
-        if (!mine.length) { el.innerHTML = "No orders yet."; return; }
-        el.innerHTML = mine.map((o) => {
+        el.innerHTML = mine.length ? mine.map((o) => {
           const role = o.sellerUid === user.uid ? "SELL" : "BUY";
           const cls = o.status === "approved" ? "b-ok" : o.status === "rejected" ? "b-no" : "b-pend";
-          const feeLine = role === "SELL" ? ` · Fee: ${o.feeAmount} · Net: ${o.netPayout}` : "";
-          return `
-            <div class="item">
-              <div>
-                <strong>${role} · ${o.points} pts (${o.rail.toUpperCase()})</strong>
-                <div class="meta">${o.orderId}${feeLine}</div>
-              </div>
-              <span class="badge ${cls}">${o.status.replace("_", " ")}</span>
-            </div>
-          `;
-        }).join("");
+          return `<div class="item"><div><strong>${role} · ${o.points} pts (${o.rail.toUpperCase()})</strong><div class="meta">${o.orderId}</div></div><span class="badge ${cls}">${o.status.replace("_", " ")}</span></div>`;
+        }).join("") : "No orders yet.";
       });
     });
 
@@ -270,12 +222,7 @@
       const res = await fetch(`${API_BASE}/api/p2p/offers`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sellerUid: currentUser.uid,
-          rail: document.getElementById("sellerRail").value,
-          points: Number(document.getElementById("sellerPts").value),
-          destination: document.getElementById("sellerDest").value.trim()
-        })
+        body: JSON.stringify({ sellerUid: currentUser.uid, rail: document.getElementById("sellerRail").value, points: Number(document.getElementById("sellerPts").value), destination: document.getElementById("sellerDest").value.trim() })
       });
       const data = await res.json();
       msg.textContent = data.ok ? `Published ${data.offerId}` : (data.error || "Failed");
