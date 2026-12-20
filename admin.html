@@ -6,6 +6,7 @@
   <title>BetX Admin — Casino &amp; Flowx P2P</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <style>
     body { background: #090d14; color: #f3f4f6; font-family: system-ui, -apple-system, sans-serif; margin: 0; }
@@ -19,16 +20,17 @@
 
   <!-- Login Gate -->
   <div id="admin-gate" class="fixed inset-0 z-[200] flex items-center justify-center p-4 modal-backdrop">
-    <form onsubmit="return unlockAdmin(event)" class="w-full max-w-sm rounded-2xl bg-[#111722] border border-[#1f2937] p-6 space-y-3.5 shadow-2xl">
+    <form onsubmit="return unlockAdmin(event)" class="w-full max-w-sm rounded-2xl bg-[#111722] border border-[#1f2937] p-6 space-y-3 shadow-2xl">
       <div>
         <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">BetX &amp; Flowx Operator</div>
         <h1 class="text-xl font-black mt-1">BetX Admin Login</h1>
-        <p class="text-xs text-slate-400 mt-1">Default: <b class="text-white">admin</b> / <b class="text-white">admin123</b></p>
+        <p class="text-xs text-slate-400 mt-1">Gate: <b class="text-white">admin</b> / <b class="text-white">admin123</b></p>
       </div>
       <input id="gate-user" type="text" required placeholder="Username (admin)" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
       <input id="gate-pass" type="password" required placeholder="Password (admin123)" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
+      <input id="gate-fb-pass" type="password" placeholder="Firebase Auth password for shadowmonster007@gmail.com" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
       <input id="gate-api" type="url" placeholder="Render API URL (https://...onrender.com)" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
-      <input id="gate-token" type="password" placeholder="Render ADMIN_TOKEN (for P2P actions)" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
+      <input id="gate-token" type="password" placeholder="Render ADMIN_TOKEN" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
       <button type="submit" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold">Unlock Panel</button>
       <div id="gate-err" class="text-xs text-red-400 font-semibold"></div>
     </form>
@@ -44,18 +46,13 @@
           <span class="font-black text-base tracking-tight">BetX Admin</span>
         </div>
       </div>
-
       <div class="flex items-center gap-2">
-        <span id="sync-pill" class="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400 px-2">
-          <span class="w-2 h-2 rounded-full bg-emerald-400"></span> Live Sync
-        </span>
-        <button type="button" id="mode-demo-btn" onclick="setEnvMode('demo')" class="px-3 py-1.5 rounded-full text-xs font-bold bg-amber-950/70 text-amber-300 border border-amber-500/40">Demo</button>
-        <button type="button" id="mode-live-btn" onclick="setEnvMode('live')" class="px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-slate-950">Live</button>
+        <span id="auth-pill" class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-950/70 text-amber-300 border border-amber-500/40">Auth: Guest</span>
+        <button type="button" onclick="lockAdmin()" class="px-3 py-1.5 rounded-xl bg-red-950/60 border border-red-500/40 text-xs font-bold text-red-300">Lock</button>
       </div>
     </header>
 
     <div class="flex-1 flex relative">
-      <!-- Sidebar Drawer -->
       <aside id="side-drawer" class="w-64 shrink-0 bg-[#111722] border-r border-[#1f2937] p-3 space-y-1 fixed md:static inset-y-14 left-0 z-30 transition-transform -translate-x-full md:translate-x-0">
         <div class="px-3 py-2 text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">MENU</div>
         <button data-nav="requests" onclick="selectNav('requests')" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold bg-blue-600 text-white"><span>&#128679;</span> Requests</button>
@@ -63,16 +60,12 @@
         <button data-nav="adjust" onclick="selectNav('adjust')" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-[#1a2436]"><span>&#128176;</span> Adjust &#8377;</button>
         <button data-nav="games" onclick="selectNav('games')" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-[#1a2436]"><span>&#127918;</span> Games</button>
         <button data-nav="p2p" onclick="selectNav('p2p')" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-[#1a2436]"><span>&#128260;</span> Flowx P2P</button>
-        <button data-nav="more" onclick="selectNav('more')" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-[#1a2436]"><span>&#9881;</span> More</button>
-
         <div class="pt-4 mt-4 border-t border-[#1f2937] space-y-1.5 px-1">
           <a href="./index.html" class="block px-3 py-2 rounded-xl text-xs font-bold text-emerald-400 hover:bg-[#1a2436]">Open Flowx P2P &rarr;</a>
           <a href="./casino.html" class="block px-3 py-2 rounded-xl text-xs font-bold text-sky-400 hover:bg-[#1a2436]">Open BetX Casino &rarr;</a>
-          <button type="button" onclick="lockAdmin()" class="w-full text-left px-3 py-2 rounded-xl text-xs font-bold text-red-300 hover:bg-red-950/40">Lock Panel</button>
         </div>
       </aside>
 
-      <!-- Main Content -->
       <main class="flex-1 max-w-5xl w-full mx-auto p-4 space-y-4">
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div class="rounded-2xl bg-[#111722] border border-[#1f2937] p-3.5"><div class="text-[10px] uppercase font-bold text-slate-400">Pending Requests</div><div id="kpi-req" class="text-xl font-black text-amber-400 mt-1">0</div></div>
@@ -81,26 +74,22 @@
           <div class="rounded-2xl bg-[#111722] border border-[#1f2937] p-3.5"><div class="text-[10px] uppercase font-bold text-slate-400">USDT Fee Pool (3%)</div><div id="kpi-usdt" class="text-xl font-black text-white mt-1">0.0000</div></div>
         </div>
 
-        <!-- 1. REQUESTS -->
         <section id="sec-requests" class="rounded-2xl bg-[#111722] border border-[#1f2937] p-4 space-y-3">
-          <div class="flex justify-between items-center"><h2 class="text-sm font-black">Deposit &amp; Withdrawal Requests</h2><span class="text-[11px] text-slate-400">Auto-credits Casino + P2P</span></div>
+          <h2 class="text-sm font-black">Deposit &amp; Withdrawal Requests</h2>
           <div id="requests-list" class="space-y-2.5"></div>
         </section>
 
-        <!-- 2. USERS -->
         <section id="sec-users" class="hidden rounded-2xl bg-[#111722] border border-[#1f2937] p-4 space-y-3">
           <div class="flex flex-wrap justify-between items-center gap-2">
-            <h2 class="text-sm font-black">Users (Exact UID / Key)</h2>
-            <input id="users-filter" oninput="renderUsers()" placeholder="Search user or UID..." class="px-3 py-1.5 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
+            <h2 class="text-sm font-black">Users (Exact UID)</h2>
+            <input id="users-filter" oninput="renderUsers()" placeholder="Search UID..." class="px-3 py-1.5 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
           </div>
           <div id="users-list" class="space-y-2"></div>
         </section>
 
-        <!-- 3. ADJUST ₹ -->
         <section id="sec-adjust" class="hidden rounded-2xl bg-[#111722] border border-[#1f2937] p-4 space-y-3 max-w-lg">
           <h2 class="text-sm font-black">Adjust &#8377; / Casino Points</h2>
-          <p class="text-[11px] text-slate-400">Writes to the <b>exact</b> key/UID you enter (case-preserved) so both <code class="text-sky-400">users/{uid}/balance</code> and <code class="text-emerald-400">wallets/{uid}/availableBalance</code> stay in sync.</p>
-          <input id="adj-target" list="adj-users-list" placeholder="Exact Firebase UID or username" class="w-full px-3 py-2.5 rounded-xl bg-[#090d14] border border-[#334155] text-xs font-mono" />
+          <input id="adj-target" list="adj-users-list" placeholder="Paste exact Firebase Auth UID" class="w-full px-3 py-2.5 rounded-xl bg-[#090d14] border border-[#334155] text-xs font-mono" />
           <datalist id="adj-users-list"></datalist>
           <div class="grid grid-cols-2 gap-2">
             <select id="adj-mode" class="px-3 py-2.5 rounded-xl bg-[#090d14] border border-[#334155] text-xs font-bold">
@@ -108,12 +97,6 @@
               <option value="deduct">- Deduct Points (&#8377;)</option>
             </select>
             <input id="adj-amount" type="number" min="1" step="0.01" value="500" class="px-3 py-2.5 rounded-xl bg-[#090d14] border border-[#334155] text-xs font-bold" />
-          </div>
-          <div class="grid grid-cols-4 gap-1.5">
-            <button type="button" onclick="document.getElementById('adj-amount').value=100" class="py-1.5 rounded-lg bg-[#090d14] border border-[#334155] text-[11px] font-bold">&#8377;100</button>
-            <button type="button" onclick="document.getElementById('adj-amount').value=500" class="py-1.5 rounded-lg bg-[#090d14] border border-[#334155] text-[11px] font-bold">&#8377;500</button>
-            <button type="button" onclick="document.getElementById('adj-amount').value=1000" class="py-1.5 rounded-lg bg-[#090d14] border border-[#334155] text-[11px] font-bold">&#8377;1,000</button>
-            <button type="button" onclick="document.getElementById('adj-amount').value=5000" class="py-1.5 rounded-lg bg-[#090d14] border border-[#334155] text-[11px] font-bold">&#8377;5,000</button>
           </div>
           <input id="adj-note" placeholder="Reason / note (e.g. Manual top-up)" class="w-full px-3 py-2.5 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
           <label class="flex items-center gap-2 text-xs text-slate-300">
@@ -123,72 +106,21 @@
           <div id="adj-status" class="text-xs font-bold text-center"></div>
         </section>
 
-        <!-- 4. GAMES -->
-        <section id="sec-games" class="hidden grid lg:grid-cols-12 gap-4">
-          <div class="lg:col-span-7 rounded-2xl bg-[#111722] border border-[#1f2937] p-4 space-y-3">
-            <div class="flex justify-between items-center">
-              <h2 class="text-sm font-black">Publish HTML5 Game</h2>
-              <label class="px-2.5 py-1 rounded-lg bg-[#090d14] border border-[#334155] text-[11px] font-bold text-emerald-400 cursor-pointer">
-                Upload .html <input type="file" accept=".html,.htm" onchange="importGameFile(this)" class="hidden" />
-              </label>
-            </div>
-            <div class="grid sm:grid-cols-3 gap-2">
-              <input id="g-id" placeholder="id (aviator_crash)" class="px-3 py-2 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
-              <input id="g-name" placeholder="Game Name" class="px-3 py-2 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
-              <input id="g-icon" value="&#9992;&#65039;" class="px-3 py-2 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
-            </div>
-            <div class="grid sm:grid-cols-2 gap-2">
-              <input id="g-cat" value="Originals" placeholder="Category" class="px-3 py-2 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
-              <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#090d14] border border-[#334155] text-xs"><input id="g-active" type="checkbox" checked /> Active in Lobby</label>
-            </div>
-            <textarea id="g-html" rows="9" placeholder="Paste standalone HTML game code..." class="w-full p-3 rounded-xl bg-[#090d14] border border-[#334155] text-xs font-mono text-emerald-200"></textarea>
-            <div class="flex gap-2">
-              <button type="button" onclick="saveGame()" class="px-4 py-2.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold">Publish</button>
-              <button type="button" onclick="previewGame()" class="px-4 py-2.5 rounded-xl bg-blue-600 text-xs font-extrabold">Preview</button>
-            </div>
+        <section id="sec-games" class="hidden rounded-2xl bg-[#111722] border border-[#1f2937] p-4 space-y-3">
+          <h2 class="text-sm font-black">Publish HTML5 Game</h2>
+          <div class="grid sm:grid-cols-3 gap-2">
+            <input id="g-id" placeholder="id (aviator_crash)" class="px-3 py-2 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
+            <input id="g-name" placeholder="Game Name" class="px-3 py-2 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
+            <input id="g-icon" value="&#9992;&#65039;" class="px-3 py-2 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
           </div>
-          <div class="lg:col-span-5 space-y-3">
-            <div class="rounded-2xl bg-[#111722] border border-[#1f2937] overflow-hidden">
-              <div class="px-3 py-2 bg-[#090d14] border-b border-[#1f2937] text-xs font-bold">Sandbox Preview</div>
-              <iframe id="g-preview" class="w-full h-52 border-0 bg-[#090d14]" sandbox="allow-scripts allow-same-origin"></iframe>
-            </div>
-            <div id="games-list" class="space-y-2 max-h-64 overflow-y-auto"></div>
-          </div>
+          <textarea id="g-html" rows="8" placeholder="Paste standalone HTML game code..." class="w-full p-3 rounded-xl bg-[#090d14] border border-[#334155] text-xs font-mono text-emerald-200"></textarea>
+          <button type="button" onclick="saveGame()" class="px-4 py-2.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold">Publish</button>
+          <div id="games-list" class="space-y-2"></div>
         </section>
 
-        <!-- 5. FLOWX P2P -->
-        <section id="sec-p2p" class="hidden grid lg:grid-cols-12 gap-4">
-          <div class="lg:col-span-7 rounded-2xl bg-[#111722] border border-[#1f2937] p-4 space-y-3">
-            <h2 class="text-sm font-black">Flowx P2P Orders</h2>
-            <div id="p2p-orders-list" class="space-y-2 max-h-96 overflow-y-auto"></div>
-          </div>
-          <div class="lg:col-span-5 rounded-2xl bg-[#111722] border border-[#1f2937] p-4 space-y-2.5 h-fit">
-            <h2 class="text-sm font-black">Withdraw Fee Pool (3%)</h2>
-            <select id="fee-pool" class="w-full px-3 py-2 rounded-xl bg-[#090d14] border border-[#334155] text-xs"><option value="inrPool">INR Pool</option><option value="usdtPool">USDT Pool</option></select>
-            <input id="fee-amount" type="number" step="0.01" placeholder="Amount" class="w-full px-3 py-2 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
-            <input id="fee-rate" type="number" step="0.1" value="92.5" placeholder="USDT/INR rate" class="w-full px-3 py-2 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
-            <input id="fee-addr" placeholder="Destination 0x... BEP-20 or UPI" class="w-full px-3 py-2 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
-            <input id="fee-tx" placeholder="Manual txHash (optional)" class="w-full px-3 py-2 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
-            <button type="button" onclick="withdrawFeePool()" class="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold">Record Payout</button>
-            <div id="fee-status" class="text-xs font-bold text-center"></div>
-          </div>
-        </section>
-
-        <!-- 6. MORE -->
-        <section id="sec-more" class="hidden rounded-2xl bg-[#111722] border border-[#1f2937] p-4 space-y-3 max-w-lg">
-          <h2 class="text-sm font-black">Banner, Maintenance &amp; Backup</h2>
-          <input id="ann-text" placeholder="Announcement banner text" class="w-full px-3 py-2 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
-          <div class="flex gap-4 text-xs">
-            <label class="flex items-center gap-1.5"><input id="ann-active" type="checkbox" /> Banner Active</label>
-            <label class="flex items-center gap-1.5"><input id="maint-active" type="checkbox" /> Maintenance</label>
-          </div>
-          <button type="button" onclick="saveMore()" class="px-4 py-2 rounded-xl bg-blue-600 text-xs font-extrabold">Save Settings</button>
-          <div class="flex gap-2 pt-2">
-            <button type="button" onclick="exportBackup()" class="px-3 py-2 rounded-xl bg-[#090d14] border border-[#334155] text-xs font-bold text-emerald-400">Export JSON</button>
-            <label class="px-3 py-2 rounded-xl bg-[#090d14] border border-[#334155] text-xs font-bold text-sky-400 cursor-pointer">
-              Import JSON <input type="file" accept=".json" onchange="importBackup(this)" class="hidden" />
-            </label>
-          </div>
+        <section id="sec-p2p" class="hidden rounded-2xl bg-[#111722] border border-[#1f2937] p-4 space-y-3">
+          <h2 class="text-sm font-black">Flowx P2P Orders</h2>
+          <div id="p2p-orders-list" class="space-y-2"></div>
         </section>
       </main>
     </div>
@@ -196,7 +128,7 @@
 
   <script>
     var FIREBASE_CONFIG = {
-      apiKey: "AIzaSyBJJtGTtvfEHgfwdDwmtCgZUwu_f5Ljf6s",
+        apiKey: "AIzaSyBJJtGTtvfEHgfwdDwmtCgZUwu_f5Ljf6s",
   authDomain: "flowx-fc0bf.firebaseapp.com",
   databaseURL: "https://flowx-fc0bf-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "flowx-fc0bf",
@@ -204,8 +136,8 @@
   messagingSenderId: "991569860443",
   appId: "1:991569860443:web:f6a2eed26a7b1de9e5ec7e"
     };
-    var ADMIN_USER = "admin", ADMIN_PASS = "admin123";
-    var db = null, isCloud = false, apiBase = "", adminToken = "", envMode = "live";
+    var ADMIN_USER = "admin", ADMIN_PASS = "admin123", ADMIN_EMAIL = "shadowmonster007@gmail.com";
+    var db = null, fbAuth = null, isCloud = false, apiBase = "", adminToken = "";
     var requestsMap = {}, usersMap = {}, walletsMap = {}, gamesMap = {}, p2pOrdersMap = {}, feePools = { inrPool: 0, usdtPool: 0 };
 
     function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
@@ -217,61 +149,57 @@
       document.getElementById("toast-wrap").appendChild(el);
       setTimeout(function () { el.remove(); }, 3200);
     }
-
     function toggleDrawer() { document.getElementById("side-drawer").classList.toggle("-translate-x-full"); }
-    function setEnvMode(mode) {
-      envMode = mode;
-      document.getElementById("mode-demo-btn").className = mode === "demo" ? "px-3 py-1.5 rounded-full text-xs font-bold bg-amber-500 text-slate-950" : "px-3 py-1.5 rounded-full text-xs font-bold bg-amber-950/70 text-amber-300 border border-amber-500/40";
-      document.getElementById("mode-live-btn").className = mode === "live" ? "px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-slate-950" : "px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-500/50";
-      toast("Switched to " + mode.toUpperCase() + " view");
-    }
-
     function selectNav(nav) {
       document.querySelectorAll(".nav-item").forEach(function (b) {
         var on = b.getAttribute("data-nav") === nav;
         b.className = "nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm " + (on ? "font-bold bg-blue-600 text-white" : "font-semibold text-slate-300 hover:bg-[#1a2436]");
       });
-      ["requests", "users", "adjust", "games", "p2p", "more"].forEach(function (s) {
-        document.getElementById("sec-" + s).classList.toggle("hidden", s !== nav);
-      });
+      ["requests", "users", "adjust", "games", "p2p"].forEach(function (s) { document.getElementById("sec-" + s).classList.toggle("hidden", s !== nav); });
       if (window.innerWidth < 768) document.getElementById("side-drawer").classList.add("-translate-x-full");
     }
 
-    function unlockAdmin(e) {
+    async function unlockAdmin(e) {
       e.preventDefault();
       var u = (document.getElementById("gate-user").value || "").trim().toLowerCase();
       var p = document.getElementById("gate-pass").value || "";
+      var fbPass = document.getElementById("gate-fb-pass").value || "";
       apiBase = (document.getElementById("gate-api").value || "").trim().replace(/\/+$/, "");
       adminToken = (document.getElementById("gate-token").value || "").trim();
-      if (u !== ADMIN_USER || p !== ADMIN_PASS) { document.getElementById("gate-err").textContent = "Invalid admin credentials."; return false; }
+      if (u !== ADMIN_USER || p !== ADMIN_PASS) { document.getElementById("gate-err").textContent = "Invalid gate login."; return false; }
       if (apiBase) sessionStorage.setItem("flowx_adm_api", apiBase);
       if (adminToken) sessionStorage.setItem("flowx_adm_tok", adminToken);
+
       try {
         var app = firebase.apps.length ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG);
+        fbAuth = firebase.auth(app);
         db = firebase.database(app);
         isCloud = true;
+        if (fbPass) {
+          await fbAuth.signInWithEmailAndPassword(ADMIN_EMAIL, fbPass);
+          document.getElementById("auth-pill").textContent = "Auth: Admin";
+          document.getElementById("auth-pill").className = "px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-950 text-emerald-300 border border-emerald-500/40";
+        }
         bindListeners();
       } catch (ex) {
-        isCloud = false;
-        toast("Firebase init failed: " + ex.message, "error");
+        toast("Firebase Auth: " + ex.message, "error");
       }
+
       document.getElementById("admin-gate").classList.add("hidden");
       document.getElementById("admin-shell").classList.remove("hidden");
-      renderAll();
       return false;
     }
-    function lockAdmin() { location.reload(); }
+    function lockAdmin() { if (fbAuth) fbAuth.signOut().catch(function () {}); location.reload(); }
 
     function bindListeners() {
-      db.ref("pendingRequests").on("value", function (s) { requestsMap = s.val() || {}; renderRequests(); renderKpis(); }, function (err) { toast("Requests RTDB: " + err.message, "error"); });
-      db.ref("users").on("value", function (s) { usersMap = s.val() || {}; renderUsers(); }, function (err) { toast("Users RTDB: " + err.message, "error"); });
-      db.ref("wallets").on("value", function (s) { walletsMap = s.val() || {}; renderUsers(); }, function (err) { toast("Wallets RTDB: " + err.message, "error"); });
+      db.ref("pendingRequests").on("value", function (s) { requestsMap = s.val() || {}; renderRequests(); renderKpis(); }, function (e) { toast("Requests: " + e.message, "error"); });
+      db.ref("users").on("value", function (s) { usersMap = s.val() || {}; renderUsers(); }, function (e) { toast("Users: " + e.message, "error"); });
+      db.ref("wallets").on("value", function (s) { walletsMap = s.val() || {}; renderUsers(); }, function (e) { toast("Wallets: " + e.message, "error"); });
       db.ref("betx/games").on("value", function (s) { gamesMap = s.val() || {}; renderGames(); });
       db.ref("p2p_orders").on("value", function (s) { p2pOrdersMap = s.val() || {}; renderP2pOrders(); renderKpis(); });
       db.ref("admin_fees").on("value", function (s) { feePools = s.val() || { inrPool: 0, usdtPool: 0 }; renderKpis(); });
     }
 
-    function renderAll() { renderKpis(); renderRequests(); renderUsers(); renderGames(); renderP2pOrders(); }
     function renderKpis() {
       document.getElementById("kpi-req").textContent = Object.values(requestsMap).filter(function (r) { return r && r.status === "Pending"; }).length;
       document.getElementById("kpi-p2p").textContent = Object.values(p2pOrdersMap).filter(function (o) { return o && o.status === "pending_verification"; }).length;
@@ -283,23 +211,27 @@
       var keys = Object.keys(requestsMap).sort(function (a, b) { return (requestsMap[b].createdAt || 0) - (requestsMap[a].createdAt || 0); });
       document.getElementById("requests-list").innerHTML = !keys.length ? '<div class="text-xs text-slate-400 py-6 text-center">No pending requests.</div>' : keys.map(function (k) {
         var r = requestsMap[k] || {}, pend = r.status === "Pending";
-        return '<div class="p-3 rounded-xl bg-[#090d14] border border-[#1f2937] flex flex-wrap justify-between items-center gap-2 text-xs"><div><b>' + esc(r.type) + ' &middot; ' + fmtINR(r.amount) + '</b> &middot; ' + esc(r.username) + '<div class="text-slate-400">Ref: ' + esc(r.ref || r.utr || "-") + ' &middot; ' + esc(r.status) + '</div></div>' + (pend ? '<div class="flex gap-2"><button onclick="resolveReq(\'' + esc(k) + '\',\'Completed\')" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-extrabold">Approve</button><button onclick="resolveReq(\'' + esc(k) + '\',\'Rejected\')" class="px-3 py-1.5 rounded-lg bg-red-600 text-white font-bold">Reject</button></div>' : '') + '</div>';
+        return '<div class="p-3 rounded-xl bg-[#090d14] border border-[#1f2937] flex flex-wrap justify-between items-center gap-2 text-xs"><div><b>' + esc(r.type) + ' &middot; ' + fmtINR(r.amount) + '</b> &middot; ' + esc(r.uid || r.username) + '</div>' + (pend ? '<div class="flex gap-2"><button onclick="resolveReq(\'' + esc(k) + '\',\'Completed\')" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-extrabold">Approve</button><button onclick="resolveReq(\'' + esc(k) + '\',\'Rejected\')" class="px-3 py-1.5 rounded-lg bg-red-600 text-white font-bold">Reject</button></div>' : '') + '</div>';
       }).join("");
     }
+
     async function resolveReq(id, status) {
-      var r = requestsMap[id]; if (!r || !isCloud) return;
-      var exactKey = String(r.uid || r.username || "").trim();
+      var r = requestsMap[id]; if (!r) return;
+      var uid = String(r.uid || r.username || "").trim();
       var amt = Number(r.amount || 0);
-      try {
-        if ((status === "Completed" && r.type === "Deposit") || (status === "Rejected" && r.type === "Withdraw")) {
-          await db.ref("users/" + exactKey + "/balance").transaction(function (c) { return Number((Number(c || 0) + amt).toFixed(2)); });
-          await db.ref("wallets/" + exactKey + "/availableBalance").transaction(function (c) { return Number((Number(c || 0) + amt).toFixed(2)); });
-        }
-        await db.ref("pendingRequests/" + id).update({ status: status, resolvedAt: Date.now() });
-        toast("Request " + status);
-      } catch (err) {
-        toast("RTDB error: " + err.message, "error");
+      if (apiBase && adminToken && ((status === "Completed" && r.type === "Deposit") || (status === "Rejected" && r.type === "Withdraw"))) {
+        var res = await fetch(apiBase + "/api/admin/wallet/adjust", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
+          body: JSON.stringify({ uid: uid, delta: amt, note: "Request " + status, syncP2p: false })
+        });
+        var d = await res.json();
+        if (!d.ok) { toast(d.error || "Backend failed", "error"); return; }
       }
+      if (isCloud && fbAuth && fbAuth.currentUser) {
+        await db.ref("pendingRequests/" + id).update({ status: status, resolvedAt: Date.now() });
+      }
+      toast("Request " + status);
     }
 
     function renderUsers() {
@@ -307,129 +239,65 @@
       var keys = Array.from(new Set(Object.keys(usersMap).concat(Object.keys(walletsMap))));
       document.getElementById("adj-users-list").innerHTML = keys.map(function (k) { return '<option value="' + esc(k) + '"></option>'; }).join("");
       var filtered = keys.filter(function (k) { return !q || k.toLowerCase().indexOf(q) !== -1; });
-      document.getElementById("users-list").innerHTML = !filtered.length ? '<div class="text-xs text-slate-400 py-6 text-center">No users found.</div>' : filtered.map(function (k) {
+      document.getElementById("users-list").innerHTML = !filtered.length ? '<div class="text-xs text-slate-400 py-6 text-center">No users loaded.</div>' : filtered.map(function (k) {
         var u = usersMap[k] || {}, w = walletsMap[k] || {};
-        return '<div class="p-3 rounded-xl bg-[#090d14] border border-[#1f2937] flex flex-wrap justify-between items-center gap-2 text-xs"><div><b class="font-mono">' + esc(k) + '</b><div class="text-slate-400">Casino: <span class="text-sky-400 font-bold">' + fmtINR(u.balance || 0) + '</span> &middot; P2P: <span class="text-emerald-400 font-bold">' + Number(w.availableBalance || 0).toLocaleString() + ' pts</span> &middot; Escrow: <span class="text-amber-400 font-bold">' + Number(w.lockedWithdrawalBalance || 0).toLocaleString() + ' pts</span></div></div><button onclick="pickAdjust(\'' + esc(k) + '\')" class="px-3 py-1.5 rounded-lg bg-blue-600 font-bold">Adjust &#8377;</button></div>';
+        return '<div class="p-3 rounded-xl bg-[#090d14] border border-[#1f2937] flex justify-between items-center text-xs"><div><b class="font-mono">' + esc(k) + '</b><div class="text-slate-400">Casino: ' + fmtINR(u.balance || 0) + ' &middot; P2P: ' + Number(w.availableBalance || 0).toLocaleString() + ' pts</div></div><button onclick="document.getElementById(\'adj-target\').value=\'' + esc(k) + '\';selectNav(\'adjust\')" class="px-3 py-1.5 rounded-lg bg-blue-600 font-bold">Adjust &#8377;</button></div>';
       }).join("");
     }
-    function pickAdjust(k) { document.getElementById("adj-target").value = k; selectNav("adjust"); }
 
     async function applyAdjust() {
-      var exactKey = (document.getElementById("adj-target").value || "").trim();
+      var uid = (document.getElementById("adj-target").value || "").trim();
       var mode = document.getElementById("adj-mode").value;
       var amt = Number(document.getElementById("adj-amount").value || 0);
       var note = (document.getElementById("adj-note").value || "").trim() || "Admin adjustment";
       var syncP2p = document.getElementById("adj-p2p").checked;
       var st = document.getElementById("adj-status");
-      if (!exactKey || !amt || amt <= 0) { st.textContent = "Enter target UID/username and valid amount."; st.className = "text-xs font-bold text-center text-red-400"; return; }
-      if (!isCloud) { st.textContent = "Firebase RTDB is not connected."; st.className = "text-xs font-bold text-center text-red-400"; return; }
-
+      if (!uid || !amt || amt <= 0) { st.textContent = "Enter UID and valid amount."; st.className = "text-xs font-bold text-center text-red-400"; return; }
       var delta = mode === "deduct" ? -amt : amt;
-      st.textContent = "Updating...";
+
+      if (!apiBase || !adminToken) {
+        st.textContent = "Enter Render API URL & ADMIN_TOKEN on login (RTDB blocks direct wallet writes).";
+        st.className = "text-xs font-bold text-center text-red-400";
+        return;
+      }
+
+      st.textContent = "Applying via Render backend...";
       st.className = "text-xs font-bold text-center text-amber-300";
-
       try {
-        var uRes = await db.ref("users/" + exactKey + "/balance").transaction(function (c) {
-          return Math.max(0, Number((Number(c || 0) + delta).toFixed(2)));
+        var res = await fetch(apiBase + "/api/admin/wallet/adjust", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
+          body: JSON.stringify({ uid: uid, delta: delta, note: note, syncP2p: syncP2p })
         });
-        var newBal = Number(uRes.snapshot.val() || 0);
-
-        if (syncP2p) {
-          await db.ref("wallets/" + exactKey + "/availableBalance").transaction(function (c) {
-            return Math.max(0, Number((Number(c || 0) + delta).toFixed(2)));
-          });
-        }
-
-        var txId = "adm_" + Date.now();
-        await db.ref("users/" + exactKey + "/transactions/" + txId).set({
-          id: txId, type: mode === "add" ? "Admin Credit" : "Admin Debit",
-          username: exactKey, amount: amt, ref: note, status: "Completed", createdAt: Date.now()
-        });
-
-        st.textContent = "Done! New balance for " + exactKey + ": " + fmtINR(newBal);
+        var d = await res.json();
+        if (!d.ok) throw new Error(d.error || "Failed");
+        st.textContent = "Done! New Casino balance: " + fmtINR(d.balance);
         st.className = "text-xs font-bold text-center text-emerald-400";
-        toast((mode === "add" ? "+" : "-") + fmtINR(amt) + " synced to " + exactKey);
+        toast("Balance updated!");
       } catch (err) {
-        st.textContent = "RTDB Error: " + (err.message || "PERMISSION_DENIED");
+        st.textContent = "Error: " + err.message;
         st.className = "text-xs font-bold text-center text-red-400";
         toast("Update failed: " + err.message, "error");
       }
     }
 
-    function importGameFile(input) {
-      var f = input.files && input.files[0]; if (!f) return;
-      var r = new FileReader();
-      r.onload = function (ev) { document.getElementById("g-html").value = String(ev.target.result || ""); previewGame(); };
-      r.readAsText(f);
-    }
-    function previewGame() { document.getElementById("g-preview").srcdoc = document.getElementById("g-html").value || ""; }
     async function saveGame() {
       var id = (document.getElementById("g-id").value || "").trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "_") || ("game_" + Date.now());
       var name = (document.getElementById("g-name").value || "").trim() || id;
       var html = document.getElementById("g-html").value;
-      if (!html.trim()) { toast("Paste HTML first", "error"); return; }
-      var rec = { id: id, name: name, icon: document.getElementById("g-icon").value || "&#127918;", category: document.getElementById("g-cat").value || "Originals", active: document.getElementById("g-active").checked, html: html, updatedAt: Date.now() };
-      gamesMap[id] = rec;
-      if (isCloud) await db.ref("betx/games/" + id).set(rec);
-      renderGames(); toast("Published " + name);
+      if (!html.trim() || !isCloud) { toast("Paste HTML & sign in with Firebase Auth", "error"); return; }
+      await db.ref("betx/games/" + id).set({ id: id, name: name, icon: document.getElementById("g-icon").value || "🎮", active: true, html: html, updatedAt: Date.now() });
+      toast("Published " + name);
     }
     function renderGames() {
-      var keys = Object.keys(gamesMap);
-      document.getElementById("games-list").innerHTML = keys.map(function (k) {
-        var g = gamesMap[k] || {};
-        return '<div class="p-3 rounded-xl bg-[#111722] border border-[#1f2937] flex justify-between items-center text-xs"><div><b>' + esc(g.name || k) + '</b> <span class="text-slate-400">(' + esc(k) + ')</span></div><button onclick="delGame(\'' + esc(k) + '\')" class="text-red-400 font-bold">Delete</button></div>';
+      document.getElementById("games-list").innerHTML = Object.keys(gamesMap).map(function (k) {
+        return '<div class="p-3 rounded-xl bg-[#090d14] border border-[#1f2937] text-xs"><b>' + esc(gamesMap[k].name || k) + '</b></div>';
       }).join("");
     }
-    async function delGame(k) { delete gamesMap[k]; if (isCloud) await db.ref("betx/games/" + k).remove(); renderGames(); }
-
     function renderP2pOrders() {
-      var list = Object.values(p2pOrdersMap).sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
-      document.getElementById("p2p-orders-list").innerHTML = !list.length ? '<div class="text-xs text-slate-400 py-6 text-center">No P2P orders.</div>' : list.map(function (o) {
-        var pend = o.status === "pending_verification";
-        return '<div class="p-3 rounded-xl bg-[#090d14] border border-[#1f2937] text-xs space-y-1"><div class="flex justify-between font-bold"><span>' + esc(o.orderId) + ' &middot; ' + esc(o.points) + ' pts</span><span class="text-amber-300">' + esc(o.status) + '</span></div><div class="text-slate-400">Proof: ' + esc(o.proof || "-") + ' &middot; Fee: ' + esc(o.feeAmount) + '</div>' + (pend ? '<div class="flex gap-2 pt-1"><button onclick="p2pAct(\'' + esc(o.orderId) + '\',\'approve\')" class="px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 font-extrabold">Approve</button><button onclick="p2pAct(\'' + esc(o.orderId) + '\',\'reject\')" class="px-3 py-1 rounded-lg bg-red-600 text-white font-bold">Reject</button></div>' : '') + '</div>';
+      document.getElementById("p2p-orders-list").innerHTML = Object.values(p2pOrdersMap).map(function (o) {
+        return '<div class="p-3 rounded-xl bg-[#090d14] border border-[#1f2937] text-xs"><b>' + esc(o.orderId) + '</b> &middot; ' + esc(o.status) + '</div>';
       }).join("");
-    }
-    async function p2pAct(orderId, action) {
-      if (!apiBase || !adminToken) { toast("Set Render API URL & ADMIN_TOKEN", "error"); return; }
-      var res = await fetch(apiBase + "/api/admin/orders/" + encodeURIComponent(orderId) + "/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
-        body: JSON.stringify({ action: action })
-      });
-      var d = await res.json();
-      toast(d.ok ? ("P2P " + action + "d") : (d.error || "Failed"), d.ok ? "success" : "error");
-    }
-    async function withdrawFeePool() {
-      var st = document.getElementById("fee-status");
-      if (!apiBase || !adminToken) { st.textContent = "Set Render API URL & ADMIN_TOKEN"; return; }
-      var res = await fetch(apiBase + "/api/admin/fees/withdraw-usdt", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
-        body: JSON.stringify({ sourcePool: document.getElementById("fee-pool").value, amount: Number(document.getElementById("fee-amount").value || 0), usdtRateInr: Number(document.getElementById("fee-rate").value || 92.5), buyerAddress: document.getElementById("fee-addr").value.trim(), manualTxHash: document.getElementById("fee-tx").value.trim() || null })
-      });
-      var d = await res.json();
-      st.textContent = d.ok ? ("Recorded: " + d.payoutId) : (d.error || "Failed");
-    }
-
-    async function saveMore() {
-      if (!isCloud) return;
-      await db.ref("announcement").set({ active: document.getElementById("ann-active").checked, text: document.getElementById("ann-text").value.trim() });
-      await db.ref("settings/maintenance").set(document.getElementById("maint-active").checked);
-      toast("Settings saved");
-    }
-    function exportBackup() {
-      var b = new Blob([JSON.stringify({ games: gamesMap, users: usersMap, wallets: walletsMap }, null, 2)], { type: "application/json" });
-      var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "betx-flowx-backup.json"; a.click();
-    }
-    function importBackup(input) {
-      var f = input.files && input.files[0]; if (!f) return;
-      var r = new FileReader();
-      r.onload = function (ev) {
-        var d = JSON.parse(ev.target.result || "{}");
-        if (d.games && isCloud) db.ref("betx/games").set(d.games);
-        toast("Backup imported");
-      };
-      r.readAsText(f);
     }
 
     document.addEventListener("DOMContentLoaded", function () {
