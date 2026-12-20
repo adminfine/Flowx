@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BetX — Casino &amp; Wallet</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <style>
+    body { background:#0d1520; color:#fff; font-family:system-ui,-apple-system,sans-serif; margin:0; padding-bottom:84px; }
+    .modal-backdrop { background:rgba(5,9,15,0.88); backdrop-filter:blur(6px); }
+    .grad-custom { background:linear-gradient(155deg,#1e293b 0%,#1677ff 65%,#0ea5e9 100%); }
+  </style>
+</head>
+<body>
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[200] flex flex-col gap-2 w-[calc(100%-24px)] max-w-md pointer-events-none"></div>
+
+  <header class="sticky top-0 z-40 bg-[#16202c] border-b border-[#243447]">
+    <div class="max-w-[520px] mx-auto px-4 h-14 flex items-center justify-between">
+      <a href="./index.html" class="text-xl font-black italic text-white">BetX <span class="text-xs not-italic text-[#00e701]">&larr; P2P</span></a>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="openTransferToP2PModal()" class="px-3 py-1.5 rounded-full bg-[#0d1520] border border-[#00e701] text-xs font-extrabold text-white">
+          <span id="header-balance">&#8377;0.00</span>
+        </button>
+        <button type="button" onclick="openAuthModal()" id="auth-btn" class="px-3 py-1.5 rounded-full bg-[#1677ff] text-xs font-bold">Sign In</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[520px] mx-auto px-4 pt-4 space-y-4">
+    <div class="flex gap-2">
+      <button type="button" onclick="openTransferToP2PModal()" class="flex-1 py-2.5 rounded-xl bg-[#00e701] text-black text-xs font-extrabold">Transfer &rarr; Flowx P2P</button>
+      <a href="./index.html" class="px-4 py-2.5 rounded-xl bg-[#16202c] border border-[#243447] text-xs font-bold flex items-center">P2P Market</a>
+    </div>
+
+    <div class="rounded-xl bg-[#16202c] border border-[#243447] px-3.5 py-2.5 flex items-center justify-between text-[11px]">
+      <span class="text-slate-400">Flowx P2P Fees</span>
+      <span class="font-bold text-[#00e701]">Buy 0% &middot; Sell 3%</span>
+    </div>
+
+    <input id="game-search" type="text" oninput="renderGames()" placeholder="Search games..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#16202c] border border-[#243447] text-xs text-white" />
+
+    <div id="games-grid" class="grid grid-cols-2 gap-3"></div>
+  </main>
+
+  <!-- Game Player Modal -->
+  <div id="game-modal" class="fixed inset-0 z-[120] hidden items-center justify-center p-4 modal-backdrop">
+    <div class="w-full max-w-md rounded-2xl bg-[#16202c] border border-[#243447] overflow-hidden">
+      <div class="px-4 py-3 bg-[#0d1520] border-b border-[#243447] flex justify-between items-center">
+        <strong id="game-modal-title" class="text-sm font-extrabold">Game</strong>
+        <button type="button" onclick="closeGameModal()" class="text-2xl leading-none text-slate-400">&times;</button>
+      </div>
+      <div id="game-stage" class="p-4 space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- Transfer to Flowx P2P Modal -->
+  <div id="p2p-transfer-modal" class="fixed inset-0 z-[130] hidden items-center justify-center p-4 modal-backdrop">
+    <div class="w-full max-w-sm rounded-2xl bg-[#16202c] border border-[#243447] p-5 space-y-3">
+      <div class="flex justify-between items-center">
+        <strong class="text-sm font-extrabold">Transfer to Flowx P2P</strong>
+        <button type="button" onclick="closeModal('p2p-transfer-modal')" class="text-2xl leading-none">&times;</button>
+      </div>
+      <div class="text-xs text-slate-400">BetX Balance: <span id="trf-betx-bal" class="text-[#00e701] font-bold">&#8377;0.00</span></div>
+      <input id="trf-amount" type="number" min="100" step="50" value="500" class="w-full px-3 py-2.5 rounded-xl bg-[#0d1520] border border-[#243447] text-xs font-bold" />
+      <button type="button" id="trf-submit-btn" onclick="submitTransferToP2P()" class="w-full py-2.5 rounded-xl bg-[#00e701] text-black text-xs font-extrabold">Confirm Transfer</button>
+      <div id="trf-status" class="text-xs font-bold text-center"></div>
+    </div>
+  </div>
+
+  <!-- Auth Modal -->
+  <div id="auth-modal" class="fixed inset-0 z-[140] hidden items-center justify-center p-4 modal-backdrop">
+    <div class="w-full max-w-sm rounded-2xl bg-[#16202c] border border-[#243447] p-5 space-y-3">
+      <div class="flex justify-between items-center">
+        <strong class="text-sm font-extrabold">BetX Sign In</strong>
+        <button type="button" onclick="closeModal('auth-modal')" class="text-2xl leading-none">&times;</button>
+      </div>
+      <input id="auth-email" type="email" placeholder="Email" class="w-full px-3 py-2.5 rounded-xl bg-[#0d1520] border border-[#243447] text-xs" />
+      <input id="auth-pass" type="password" placeholder="Password (6+ chars)" class="w-full px-3 py-2.5 rounded-xl bg-[#0d1520] border border-[#243447] text-xs" />
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick="authSign('login')" class="py-2 rounded-xl bg-[#1677ff] text-xs font-bold">Login</button>
+        <button type="button" onclick="authSign('signup')" class="py-2 rounded-xl bg-[#00e701] text-black text-xs font-extrabold">Sign Up</button>
+      </div>
+      <div id="auth-msg" class="text-xs text-red-400"></div>
+    </div>
+  </div>
+
+  <script>
+    var FLOWX_API_BASE = "https://YOUR-SERVICE.onrender.com".replace(/\/+$/, "");
+    var FIREBASE_CONFIG = {
+      apiKey: "AIzaSyBJJtGTtvfEHgfwdDwmtCgZUwu_f5Ljf6s",
+      authDomain: "flowx-fc0bf.firebaseapp.com",
+      databaseURL: "https://flowx-fc0bf-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "flowx-fc0bf",
+      storageBucket: "flowx-fc0bf.firebasestorage.app",
+      messagingSenderId: "991569860443",
+      appId: "1:991569860443:web:f6a2eed26a7b1de9e5ec7e"
+    };
+
+    var DEFAULT_CASINO_GAMES = [
+      { id: "aviator_crash", name: "Aviator Crash", icon: "✈️", localFile: "./casino/games/aviator.html", mult: 2.1 },
+      { id: "mines_deluxe", name: "Mines Deluxe", icon: "💎", localFile: "./casino/games/mines.html", mult: 1.6 },
+      { id: "chicken_road", name: "Chicken Road", icon: "🐔", localFile: "./casino/games/chicken.html", mult: 1.75 },
+      { id: "spribe_mines", name: "Spribe Mines", icon: "⭐", localFile: "./casino/games/spribe.html", mult: 1.8 }
+    ];
+
+    var fbApp = null, fbRtdb = null, balance = 0, currentUser = null, cloudGames = [], crashTimer = null;
+
+    function fmtINR(v) { return "\u20B9" + Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function escHtml(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+    function showToast(msg, type) {
+      var el = document.createElement("div");
+      el.className = "px-4 py-2.5 rounded-xl border text-xs font-bold shadow-xl " + (type === "error" ? "bg-[#261116] border-red-500/60 text-red-200" : "bg-[#0d2417] border-[#00e701]/60 text-[#00e701]");
+      el.textContent = msg;
+      document.getElementById("toast-container").appendChild(el);
+      setTimeout(function () { el.remove(); }, 2500);
+    }
+    function openModal(id) { var el = document.getElementById(id); el.classList.remove("hidden"); el.classList.add("flex"); }
+    function closeModal(id) { var el = document.getElementById(id); el.classList.add("hidden"); el.classList.remove("flex"); }
+    function openAuthModal() { openModal("auth-modal"); }
+
+    async function authSign(mode) {
+      var email = document.getElementById("auth-email").value.trim();
+      var pass = document.getElementById("auth-pass").value;
+      var msg = document.getElementById("auth-msg");
+      msg.textContent = "";
+      try {
+        if (mode === "signup") await firebase.auth().createUserWithEmailAndPassword(email, pass);
+        else await firebase.auth().signInWithEmailAndPassword(email, pass);
+        closeModal("auth-modal");
+        showToast("Signed in!");
+      } catch (e) { msg.textContent = e.message; }
+    }
+
+    function updateBalanceUI() {
+      document.getElementById("header-balance").textContent = fmtINR(balance);
+      document.getElementById("trf-betx-bal").textContent = fmtINR(balance);
+    }
+
+    function openTransferToP2PModal() {
+      if (!currentUser) { openAuthModal(); return; }
+      document.getElementById("trf-status").textContent = "";
+      updateBalanceUI();
+      openModal("p2p-transfer-modal");
+    }
+
+    async function submitTransferToP2P() {
+      if (!currentUser) { openAuthModal(); return; }
+      var amt = Number(document.getElementById("trf-amount").value || 0);
+      var statusEl = document.getElementById("trf-status");
+      var btn = document.getElementById("trf-submit-btn");
+      if (amt < 100) { statusEl.textContent = "Minimum 100 points."; return; }
+      btn.disabled = true;
+      statusEl.textContent = "Transferring...";
+      try {
+        var idToken = await currentUser.getIdToken();
+        var res = await fetch(FLOWX_API_BASE + "/api/wallet/transfer-to-p2p", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
+          body: JSON.stringify({ amount: amt })
+        });
+        var data = await res.json();
+        if (!data.ok) throw new Error(data.error || "Transfer failed");
+        balance = Number(data.betxBalance || 0);
+        updateBalanceUI();
+        statusEl.textContent = "Transferred " + fmtINR(amt) + " to Flowx P2P!";
+        showToast("Transferred to Flowx P2P!");
+      } catch (e) { statusEl.textContent = e.message; }
+      finally { btn.disabled = false; }
+    }
+
+    function getCatalog() {
+      return cloudGames.length ? cloudGames : DEFAULT_CASINO_GAMES;
+    }
+
+    function renderGames() {
+      var q = (document.getElementById("game-search").value || "").toLowerCase().trim();
+      var list = getCatalog().filter(function (g) { return !q || String(g.name).toLowerCase().indexOf(q) !== -1; });
+      document.getElementById("games-grid").innerHTML = list.map(function (g) {
+        return '<button type="button" onclick="launchGame(\'' + escHtml(g.id) + '\')" class="h-32 rounded-2xl grad-custom p-4 flex flex-col justify-between text-left border border-white/10"><span class="text-3xl">' + escHtml(g.icon || "🎮") + '</span><span class="text-sm font-black">' + escHtml(g.name) + '</span></button>';
+      }).join("");
+    }
+
+    function launchGame(id) {
+      var g = getCatalog().find(function (x) { return x.id === id; }) || DEFAULT_CASINO_GAMES[0];
+      document.getElementById("game-modal-title").textContent = (g.icon || "🎮") + " " + g.name;
+      var stage = document.getElementById("game-stage");
+
+      if (g.html) {
+        stage.innerHTML = '<iframe class="w-full h-72 rounded-xl bg-[#0d1520] border-0" sandbox="allow-scripts"></iframe>';
+        stage.querySelector("iframe").srcdoc = g.html;
+        openModal("game-modal");
+        return;
+      }
+
+      stage.innerHTML =
+        '<div class="rounded-xl bg-[#0d1520] p-4 text-center space-y-2">' +
+          '<div id="play-mult" class="text-3xl font-black text-[#00e701]">1.00x</div>' +
+          '<div class="text-xs text-slate-400">Instant Demo Round (local fallback)</div>' +
+        '</div>' +
+        '<div class="flex gap-2">' +
+          '<input id="play-bet" type="number" min="10" value="100" class="flex-1 px-3 py-2 rounded-xl bg-[#0d1520] border border-[#243447] text-xs font-bold" />' +
+          '<button type="button" onclick="playInstantRound(' + Number(g.mult || 1.6) + ')" class="px-4 py-2 rounded-xl bg-[#00e701] text-black text-xs font-extrabold">Play</button>' +
+        '</div>';
+      openModal("game-modal");
+    }
+
+    function playInstantRound(mult) {
+      var bet = Number(document.getElementById("play-bet").value || 0);
+      if (bet <= 0) return;
+      var won = Math.random() > 0.45;
+      var payout = won ? Number((bet * mult).toFixed(2)) : 0;
+      balance = Number(Math.max(0, balance - bet + payout).toFixed(2));
+      updateBalanceUI();
+      document.getElementById("play-mult").textContent = won ? (mult.toFixed(2) + "x WIN!") : "CRASHED";
+      showToast(won ? ("Won " + fmtINR(payout)) : "Round lost", won ? "success" : "error");
+    }
+
+    function closeGameModal() { clearInterval(crashTimer); document.getElementById("game-stage").innerHTML = ""; closeModal("game-modal"); }
+
+    document.addEventListener("DOMContentLoaded", function () {
+      renderGames();
+      updateBalanceUI();
+      try {
+        fbApp = firebase.apps.length ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG);
+        fbRtdb = firebase.database(fbApp);
+        fbRtdb.ref("betx/games").on("value", function (snap) {
+          var v = snap.val();
+          if (v && typeof v === "object") {
+            var arr = Object.keys(v).map(function (k) { return Object.assign({ id: k }, v[k]); }).filter(function (x) { return x.active !== false; });
+            if (arr.length) { cloudGames = arr; renderGames(); }
+          }
+        });
+        firebase.auth().onAuthStateChanged(function (user) {
+          currentUser = user;
+          document.getElementById("auth-btn").textContent = user ? "Account" : "Sign In";
+          if (!user) return;
+          fbRtdb.ref("wallets/" + user.uid).on("value", function (snap) {
+            var w = snap.val() || {};
+            if (typeof w.availableBalance === "number") { balance = Number(w.availableBalance.toFixed(2)); updateBalanceUI(); }
+          });
+        });
+      } catch (e) {}
+    });
+  </script>
+</body>
+</html>
