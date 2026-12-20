@@ -18,7 +18,6 @@
 <body class="min-h-screen">
   <div id="toast-wrap" class="fixed top-4 right-4 z-[300] flex flex-col gap-2 w-80 max-w-[calc(100vw-32px)] pointer-events-none"></div>
 
-  <!-- Login Gate -->
   <div id="admin-gate" class="fixed inset-0 z-[200] flex items-center justify-center p-4 modal-backdrop">
     <form onsubmit="return unlockAdmin(event)" class="w-full max-w-sm rounded-2xl bg-[#111722] border border-[#1f2937] p-6 space-y-3 shadow-2xl">
       <div>
@@ -36,7 +35,6 @@
     </form>
   </div>
 
-  <!-- Admin App -->
   <div id="admin-shell" class="hidden min-h-screen flex flex-col">
     <header class="sticky top-0 z-40 h-14 bg-[#111722] border-b border-[#1f2937] px-3 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5">
@@ -181,7 +179,7 @@
         db = firebase.database(app);
 
         var cred = await fbAuth.signInWithEmailAndPassword(ADMIN_EMAIL, fbPass);
-        if ((cred.user && cred.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
+        if (((cred.user && cred.user.email) || "").toLowerCase() !== ADMIN_EMAIL) {
           throw new Error("Signed-in user is not the configured admin email.");
         }
 
@@ -221,29 +219,47 @@
 
     function renderRequests() {
       var keys = Object.keys(requestsMap).sort(function (a, b) { return (requestsMap[b].createdAt || 0) - (requestsMap[a].createdAt || 0); });
-      document.getElementById("requests-list").innerHTML = !keys.length ? '<div class="text-xs text-slate-400 py-6 text-center">No pending requests.</div>' : keys.map(function (k) {
-        var r = requestsMap[k] || {}, pend = r.status === "Pending";
-        return '<div class="p-3 rounded-xl bg-[#090d14] border border-[#1f2937] flex flex-wrap justify-between items-center gap-2 text-xs"><div><b>' + esc(r.type) + ' &middot; ' + fmtINR(r.amount) + '</b> &middot; ' + esc(r.uid || r.username) + '</div>' + (pend ? '<div class="flex gap-2"><button onclick="resolveReq(\'' + esc(k) + '\',\'Completed\')" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-extrabold">Approve</button><button onclick="resolveReq(\'' + esc(k) + '\',\'Rejected\')" class="px-3 py-1.5 rounded-lg bg-red-600 text-white font-bold">Reject</button></div>' : '') + '</div>';
-      }).join("");
+      document.getElementById("requests-list").innerHTML = !keys.length
+        ? '<div class="text-xs text-slate-400 py-6 text-center">No pending requests.</div>'
+        : keys.map(function (k) {
+            var r = requestsMap[k] || {}, pend = r.status === "Pending";
+            var who = r.uid || r.username || "-";
+            return '<div class="p-3 rounded-xl bg-[#090d14] border border-[#1f2937] flex flex-wrap justify-between items-center gap-2 text-xs">' +
+              "<div><b>" + esc(r.type) + " &middot; " + fmtINR(r.amount) + '</b> &middot; <span class="font-mono text-sky-300">' + esc(who) + "</span>" +
+              '<div class="text-slate-400">Ref: ' + esc(r.ref || r.utr || "-") + " &middot; " + esc(r.status) + "</div></div>" +
+              (pend
+                ? '<div class="flex gap-2">' +
+                    '<button onclick="resolveReq(\'' + esc(k) + "','Completed')\" class=\"px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-extrabold\">Approve</button>" +
+                    '<button onclick="resolveReq(\'' + esc(k) + "','Rejected')\" class=\"px-3 py-1.5 rounded-lg bg-red-600 text-white font-bold\">Reject</button>" +
+                  "</div>"
+                : "") +
+              "</div>";
+          }).join("");
     }
 
     async function resolveReq(id, status) {
-      var r = requestsMap[id]; if (!r) return;
-      var uid = String(r.uid || r.username || "").trim();
-      var amt = Number(r.amount || 0);
-      if (apiBase && adminToken && ((status === "Completed" && r.type === "Deposit") || (status === "Rejected" && r.type === "Withdraw"))) {
-        var res = await fetch(apiBase + "/api/admin/wallet/adjust", {
+      var r = requestsMap[id];
+      if (!r) return;
+      var action = status === "Completed" ? "approve" : "reject";
+      var syncP2p = Boolean(document.getElementById("adj-p2p") && document.getElementById("adj-p2p").checked);
+
+      if (!apiBase || !adminToken) {
+        toast("Set Render API URL & ADMIN_TOKEN on unlock to approve requests.", "error");
+        return;
+      }
+
+      try {
+        var res = await fetch(apiBase + "/api/admin/requests/" + encodeURIComponent(id) + "/action", {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
-          body: JSON.stringify({ uid: uid, delta: amt, note: "Request " + status, syncP2p: false })
+          body: JSON.stringify({ action: action, syncP2p: syncP2p })
         });
         var d = await res.json();
-        if (!d.ok) { toast(d.error || "Backend failed", "error"); return; }
+        if (!d.ok) throw new Error(d.error || "Request action failed");
+        toast("Request " + status + (action === "approve" && r.type === "Deposit" && syncP2p ? " (Casino + P2P synced)" : " (Casino synced)"));
+      } catch (err) {
+        toast("Approve failed: " + err.message, "error");
       }
-      if (isCloud && fbAuth && fbAuth.currentUser) {
-        await db.ref("pendingRequests/" + id).update({ status: status, resolvedAt: Date.now() });
-      }
-      toast("Request " + status);
     }
 
     function renderUsers() {
@@ -251,10 +267,12 @@
       var keys = Array.from(new Set(Object.keys(usersMap).concat(Object.keys(walletsMap))));
       document.getElementById("adj-users-list").innerHTML = keys.map(function (k) { return '<option value="' + esc(k) + '"></option>'; }).join("");
       var filtered = keys.filter(function (k) { return !q || k.toLowerCase().indexOf(q) !== -1; });
-      document.getElementById("users-list").innerHTML = !filtered.length ? '<div class="text-xs text-slate-400 py-6 text-center">No users loaded.</div>' : filtered.map(function (k) {
-        var u = usersMap[k] || {}, w = walletsMap[k] || {};
-        return '<div class="p-3 rounded-xl bg-[#090d14] border border-[#1f2937] flex justify-between items-center text-xs"><div><b class="font-mono">' + esc(k) + '</b><div class="text-slate-400">Casino: ' + fmtINR(u.balance || 0) + ' &middot; P2P: ' + Number(w.availableBalance || 0).toLocaleString() + ' pts</div></div><button onclick="document.getElementById(\'adj-target\').value=\'' + esc(k) + '\';selectNav(\'adjust\')" class="px-3 py-1.5 rounded-lg bg-blue-600 font-bold">Adjust &#8377;</button></div>';
-      }).join("");
+      document.getElementById("users-list").innerHTML = !filtered.length
+        ? '<div class="text-xs text-slate-400 py-6 text-center">No users loaded.</div>'
+        : filtered.map(function (k) {
+            var u = usersMap[k] || {}, w = walletsMap[k] || {};
+            return '<div class="p-3 rounded-xl bg-[#090d14] border border-[#1f2937] flex justify-between items-center text-xs"><div><b class="font-mono">' + esc(k) + '</b><div class="text-slate-400">Casino: ' + fmtINR(u.balance || 0) + " &middot; P2P: " + Number(w.availableBalance || 0).toLocaleString() + ' pts</div></div><button onclick="document.getElementById(\'adj-target\').value=\'' + esc(k) + '\';selectNav(\'adjust\')" class="px-3 py-1.5 rounded-lg bg-blue-600 font-bold">Adjust &#8377;</button></div>';
+          }).join("");
     }
 
     async function applyAdjust() {
@@ -303,12 +321,12 @@
     }
     function renderGames() {
       document.getElementById("games-list").innerHTML = Object.keys(gamesMap).map(function (k) {
-        return '<div class="p-3 rounded-xl bg-[#090d14] border border-[#1f2937] text-xs"><b>' + esc(gamesMap[k].name || k) + '</b></div>';
+        return '<div class="p-3 rounded-xl bg-[#090d14] border border-[#1f2937] text-xs"><b>' + esc(gamesMap[k].name || k) + "</b></div>";
       }).join("");
     }
     function renderP2pOrders() {
       document.getElementById("p2p-orders-list").innerHTML = Object.values(p2pOrdersMap).map(function (o) {
-        return '<div class="p-3 rounded-xl bg-[#090d14] border border-[#1f2937] text-xs"><b>' + esc(o.orderId) + '</b> &middot; ' + esc(o.status) + '</div>';
+        return '<div class="p-3 rounded-xl bg-[#090d14] border border-[#1f2937] text-xs"><b>' + esc(o.orderId) + "</b> &middot; " + esc(o.status) + "</div>";
       }).join("");
     }
 
