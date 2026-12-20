@@ -28,10 +28,10 @@
       </div>
       <input id="gate-user" type="text" required placeholder="Username (admin)" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
       <input id="gate-pass" type="password" required placeholder="Password (admin123)" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
-      <input id="gate-fb-pass" type="password" placeholder="Firebase Auth password for shadowmonster007@gmail.com" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
+      <input id="gate-fb-pass" type="password" required placeholder="Firebase Auth password (shadowmonster007@gmail.com)" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
       <input id="gate-api" type="url" placeholder="Render API URL (https://...onrender.com)" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
       <input id="gate-token" type="password" placeholder="Render ADMIN_TOKEN" class="w-full px-3.5 py-2.5 rounded-xl bg-[#090d14] border border-[#334155] text-xs" />
-      <button type="submit" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold">Unlock Panel</button>
+      <button type="submit" id="gate-btn" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold">Unlock Panel</button>
       <div id="gate-err" class="text-xs text-red-400 font-semibold"></div>
     </form>
   </div>
@@ -47,7 +47,7 @@
         </div>
       </div>
       <div class="flex items-center gap-2">
-        <span id="auth-pill" class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-950/70 text-amber-300 border border-amber-500/40">Auth: Guest</span>
+        <span id="auth-pill" class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-950 text-emerald-300 border border-emerald-500/40">Auth: Admin</span>
         <button type="button" onclick="lockAdmin()" class="px-3 py-1.5 rounded-xl bg-red-950/60 border border-red-500/40 text-xs font-bold text-red-300">Lock</button>
       </div>
     </header>
@@ -128,13 +128,13 @@
 
   <script>
     var FIREBASE_CONFIG = {
-        apiKey: "AIzaSyBJJtGTtvfEHgfwdDwmtCgZUwu_f5Ljf6s",
-  authDomain: "flowx-fc0bf.firebaseapp.com",
-  databaseURL: "https://flowx-fc0bf-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "flowx-fc0bf",
-  storageBucket: "flowx-fc0bf.firebasestorage.app",
-  messagingSenderId: "991569860443",
-  appId: "1:991569860443:web:f6a2eed26a7b1de9e5ec7e"
+      apiKey: "AIzaSyBJJtGTtvfEHgfwdDwmtCgZUwu_f5Ljf6s",
+      authDomain: "flowx-fc0bf.firebaseapp.com",
+      databaseURL: "https://flowx-fc0bf-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "flowx-fc0bf",
+      storageBucket: "flowx-fc0bf.firebasestorage.app",
+      messagingSenderId: "991569860443",
+      appId: "1:991569860443:web:f6a2eed26a7b1de9e5ec7e"
     };
     var ADMIN_USER = "admin", ADMIN_PASS = "admin123", ADMIN_EMAIL = "shadowmonster007@gmail.com";
     var db = null, fbAuth = null, isCloud = false, apiBase = "", adminToken = "";
@@ -164,31 +164,43 @@
       var u = (document.getElementById("gate-user").value || "").trim().toLowerCase();
       var p = document.getElementById("gate-pass").value || "";
       var fbPass = document.getElementById("gate-fb-pass").value || "";
+      var errEl = document.getElementById("gate-err");
+      var btn = document.getElementById("gate-btn");
       apiBase = (document.getElementById("gate-api").value || "").trim().replace(/\/+$/, "");
       adminToken = (document.getElementById("gate-token").value || "").trim();
-      if (u !== ADMIN_USER || p !== ADMIN_PASS) { document.getElementById("gate-err").textContent = "Invalid gate login."; return false; }
-      if (apiBase) sessionStorage.setItem("flowx_adm_api", apiBase);
-      if (adminToken) sessionStorage.setItem("flowx_adm_tok", adminToken);
+      errEl.textContent = "";
 
+      if (u !== ADMIN_USER || p !== ADMIN_PASS) { errEl.textContent = "Invalid gate login."; return false; }
+      if (!fbPass) { errEl.textContent = "Enter the Firebase Auth password for " + ADMIN_EMAIL + "."; return false; }
+
+      btn.disabled = true;
+      btn.textContent = "Signing in...";
       try {
         var app = firebase.apps.length ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG);
         fbAuth = firebase.auth(app);
         db = firebase.database(app);
-        isCloud = true;
-        if (fbPass) {
-          await fbAuth.signInWithEmailAndPassword(ADMIN_EMAIL, fbPass);
-          document.getElementById("auth-pill").textContent = "Auth: Admin";
-          document.getElementById("auth-pill").className = "px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-950 text-emerald-300 border border-emerald-500/40";
-        }
-        bindListeners();
-      } catch (ex) {
-        toast("Firebase Auth: " + ex.message, "error");
-      }
 
-      document.getElementById("admin-gate").classList.add("hidden");
-      document.getElementById("admin-shell").classList.remove("hidden");
+        var cred = await fbAuth.signInWithEmailAndPassword(ADMIN_EMAIL, fbPass);
+        if ((cred.user && cred.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
+          throw new Error("Signed-in user is not the configured admin email.");
+        }
+
+        isCloud = true;
+        if (apiBase) sessionStorage.setItem("flowx_adm_api", apiBase);
+        if (adminToken) sessionStorage.setItem("flowx_adm_tok", adminToken);
+
+        bindListeners();
+        document.getElementById("admin-gate").classList.add("hidden");
+        document.getElementById("admin-shell").classList.remove("hidden");
+      } catch (ex) {
+        errEl.textContent = "Firebase Auth failed: " + ex.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Unlock Panel";
+      }
       return false;
     }
+
     function lockAdmin() { if (fbAuth) fbAuth.signOut().catch(function () {}); location.reload(); }
 
     function bindListeners() {
@@ -256,7 +268,7 @@
       var delta = mode === "deduct" ? -amt : amt;
 
       if (!apiBase || !adminToken) {
-        st.textContent = "Enter Render API URL & ADMIN_TOKEN on login (RTDB blocks direct wallet writes).";
+        st.textContent = "Enter Render API URL & ADMIN_TOKEN on login.";
         st.className = "text-xs font-bold text-center text-red-400";
         return;
       }
