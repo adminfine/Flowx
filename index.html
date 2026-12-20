@@ -51,7 +51,7 @@
       <button id="logoutBtn" class="btn-ghost btn-sm" style="display:none;" onclick="logout()">Logout</button>
     </div>
 
-    <a class="nav-link" href="./casino/index.html">Open BetX Casino &amp; Transfer Points →</a>
+    <a class="nav-link" href="https://adminfine.github.io/Flowx/casino.html">Open BetX Casino &amp; Transfer Points &rarr;</a>
 
     <div id="authCard" class="card">
       <strong>Login or Create Account</strong>
@@ -85,6 +85,7 @@
           <strong>Live Offers</strong>
           <span class="meta" id="offerCount">0 open</span>
         </div>
+        <div class="meta">Buyer platform fee: 0%</div>
         <div class="pills">
           <button class="pill active" onclick="setRail('all', this)">All</button>
           <button class="pill" onclick="setRail('inr', this)">INR</button>
@@ -96,15 +97,15 @@
       <div id="sellBox" class="card" style="display:none;">
         <strong>Sell Points &amp; Withdraw</strong>
         <select id="sellerRail" onchange="calcSeller()">
-          <option value="inr">INR (UPI / Bank — 1 pt = ₹1)</option>
+          <option value="inr">INR (UPI / Bank &mdash; 1 pt = &#8377;1)</option>
           <option value="usdt">BEP-20 USDT (100 pts = 1 USDT)</option>
         </select>
         <input id="sellerPts" type="number" min="100" step="50" value="1000" oninput="calcSeller()" />
         <input id="sellerDest" placeholder="Your UPI / Bank or 0x... BEP-20 address" />
         <div class="box">
-          <div class="row"><span>Withdrawal Value</span><strong id="sGross">₹1,000.00</strong></div>
-          <div class="row"><span>Platform Fee (3%)</span><strong id="sFee" style="color:var(--amber);">-₹30.00</strong></div>
-          <div class="row"><span>Net Payout Received</span><strong id="sNet" style="color:var(--green);">₹970.00</strong></div>
+          <div class="row"><span>Withdrawal Value</span><strong id="sGross">&#8377;1,000.00</strong></div>
+          <div class="row"><span>Platform Fee (3%)</span><strong id="sFee" style="color:var(--amber);">-&#8377;30.00</strong></div>
+          <div class="row"><span>Net Payout Received</span><strong id="sNet" style="color:var(--green);">&#8377;970.00</strong></div>
         </div>
         <button class="btn-red" onclick="postOffer()">Lock Points &amp; Request Withdrawal</button>
         <div id="sellerMsg" class="meta"></div>
@@ -174,7 +175,7 @@
       const gross = isUsdt ? pts / 100 : pts;
       const fee = gross * 0.03;
       const net = gross - fee;
-      const fmt = (v) => isUsdt ? `${v.toFixed(4)} USDT` : `₹${v.toFixed(2)}`;
+      const fmt = (v) => isUsdt ? `${v.toFixed(4)} USDT` : `\u20B9${v.toFixed(2)}`;
       document.getElementById("sGross").textContent = fmt(gross);
       document.getElementById("sFee").textContent = `-${fmt(fee)}`;
       document.getElementById("sNet").textContent = fmt(net);
@@ -187,7 +188,7 @@
       if (!list.length) { el.innerHTML = "No open offers right now."; return; }
       el.innerHTML = list.map((o) => {
         const unit = o.rail === "usdt" ? " USDT" : " INR";
-        return `<div class="item"><div><strong>Get ${Number(o.points).toLocaleString()} pts</strong><div class="meta">Pay ${o.payAmount}${unit} · ${o.rail.toUpperCase()}</div></div><button class="btn-green btn-sm" onclick="takeOffer('${o.offerId}')">Buy</button></div>`;
+        return `<div class="item"><div><strong>Get ${Number(o.points).toLocaleString()} pts</strong><div class="meta">Pay ${o.payAmount}${unit} &middot; ${o.rail.toUpperCase()}</div></div><button class="btn-green btn-sm" onclick="takeOffer('${o.offerId}')">Buy</button></div>`;
       }).join("");
     }
 
@@ -197,7 +198,7 @@
       document.getElementById("appShell").style.display = user ? "block" : "none";
       document.getElementById("logoutBtn").style.display = user ? "block" : "none";
       if (!user) return;
-      document.getElementById("whoami").textContent = `${user.email} · UID: ${user.uid.slice(0, 10)}...`;
+      document.getElementById("whoami").textContent = `${user.email} \u00b7 UID: ${user.uid.slice(0, 10)}...`;
       onValue(ref(db, `wallets/${user.uid}`), (snap) => {
         const w = snap.val() || {};
         document.getElementById("balAvail").textContent = `${Number(w.availableBalance || 0).toLocaleString()} pts`;
@@ -210,7 +211,7 @@
         el.innerHTML = mine.length ? mine.map((o) => {
           const role = o.sellerUid === user.uid ? "SELL" : "BUY";
           const cls = o.status === "approved" ? "b-ok" : o.status === "rejected" ? "b-no" : "b-pend";
-          return `<div class="item"><div><strong>${role} · ${o.points} pts (${o.rail.toUpperCase()})</strong><div class="meta">${o.orderId}</div></div><span class="badge ${cls}">${o.status.replace("_", " ")}</span></div>`;
+          return `<div class="item"><div><strong>${role} \u00b7 ${o.points} pts (${o.rail.toUpperCase()})</strong><div class="meta">${o.orderId}</div></div><span class="badge ${cls}">${o.status.replace("_", " ")}</span></div>`;
         }).join("") : "No orders yet.";
       });
     });
