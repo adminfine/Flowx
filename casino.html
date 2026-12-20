@@ -320,7 +320,7 @@
   <div id="profile-modal" class="fixed inset-0 z-[105] hidden items-center justify-center p-4 modal-backdrop"><div class="w-full max-w-sm rounded-2xl bg-[#16202c] border border-[#243447] p-5 space-y-4"><div class="flex justify-between"><h3 class="text-base font-extrabold">Player Profile</h3><button type="button" onclick="closeModal('profile-modal')" class="text-bx-muted text-2xl">&times;</button></div><div class="flex items-center gap-3 p-3 rounded-xl bg-[#0d1520] border border-[#243447]"><div id="profile-avatar" class="w-11 h-11 rounded-full bg-[#1677ff] flex items-center justify-center font-black">BX</div><div><div id="profile-username" class="text-sm font-extrabold">Player</div><div id="profile-balance" class="text-xs font-bold text-[#00e701]">₹0.00</div></div></div><div class="grid grid-cols-2 gap-2 text-xs"><div class="p-3 rounded-xl bg-[#0d1520] border border-[#243447]"><div class="text-bx-muted text-[10px]">Total Bets</div><div id="stat-total-bets" class="font-black">0</div></div><div class="p-3 rounded-xl bg-[#0d1520] border border-[#243447]"><div class="text-bx-muted text-[10px]">Wagered</div><div id="stat-total-wagered" class="font-black">₹0.00</div></div><div class="p-3 rounded-xl bg-[#0d1520] border border-[#243447]"><div class="text-bx-muted text-[10px]">Biggest Win</div><div id="stat-biggest-win" class="font-black text-[#00e701]">₹0.00</div></div><div class="p-3 rounded-xl bg-[#0d1520] border border-[#243447]"><div class="text-bx-muted text-[10px]">Gift Codes</div><div id="stat-gift-codes" class="font-black text-amber-400">0</div></div></div><button type="button" onclick="closeModal('profile-modal'); openReferralModal();" class="w-full py-2.5 rounded-xl bg-[#1677ff] text-xs font-extrabold">Refer &amp; Earn</button><button type="button" onclick="closeModal('profile-modal'); logoutUser();" class="w-full py-2.5 rounded-xl bg-[#0d1520] border border-red-500/40 text-xs font-extrabold text-red-300">Sign Out</button></div></div>
   <div id="referral-modal" class="fixed inset-0 z-[107] hidden items-center justify-center p-4 modal-backdrop"><div class="w-full max-w-sm rounded-2xl bg-[#16202c] border border-[#243447] p-5 space-y-4"><div class="flex justify-between"><h3 class="text-base font-extrabold">Refer &amp; Earn</h3><button type="button" onclick="closeModal('referral-modal')" class="text-bx-muted text-2xl">&times;</button></div><div class="flex gap-2"><input id="ref-code-display" type="text" readonly class="flex-1 px-3 py-2 rounded-xl bg-[#0d1520] border border-[#243447] text-xs font-black text-[#00e701]" /><button type="button" onclick="copyReferralField('ref-code-display','Code copied!')" class="px-3 py-2 rounded-xl bg-[#1c2a3a] text-xs font-bold">Copy</button></div><div class="flex gap-2"><input id="ref-link-display" type="text" readonly class="flex-1 px-3 py-2 rounded-xl bg-[#0d1520] border border-[#243447] text-[11px]" /><button type="button" onclick="copyReferralField('ref-link-display','Link copied!')" class="px-3 py-2 rounded-xl bg-[#1677ff] text-xs font-bold">Copy</button></div><div class="grid grid-cols-2 gap-2"><div class="p-3 rounded-xl bg-[#0d1520] border border-[#243447]"><div class="text-[10px] text-bx-muted">Referrals</div><div id="ref-stat-count" class="text-base font-black">0</div></div><div class="p-3 rounded-xl bg-[#0d1520] border border-[#243447]"><div class="text-[10px] text-bx-muted">Earnings</div><div id="ref-stat-earnings" class="text-base font-black text-[#00e701]">₹0.00</div></div></div><div id="ref-recent-list" class="max-h-36 overflow-y-auto space-y-1.5 text-xs"></div></div></div>
   <div id="settings-modal" class="fixed inset-0 z-[106] hidden items-center justify-center p-4 modal-backdrop"><div class="w-full max-w-sm rounded-2xl bg-[#16202c] border border-[#243447] p-5 space-y-4"><div class="flex justify-between"><h3 class="text-base font-extrabold">Settings</h3><button type="button" onclick="closeModal('settings-modal')" class="text-bx-muted text-2xl">&times;</button></div><div class="grid grid-cols-3 gap-1 bg-[#0d1520] p-1 rounded-xl text-[10px] font-bold"><button type="button" id="stab-user" onclick="switchSettingsTab('user')" class="py-1.5 rounded-lg bg-[#1c2a3a]">User</button><button type="button" id="stab-game" onclick="switchSettingsTab('game')" class="py-1.5 rounded-lg text-bx-muted">Game</button><button type="button" id="stab-more" onclick="switchSettingsTab('more')" class="py-1.5 rounded-lg text-bx-muted">More</button></div><div id="spanel-user" class="space-y-2 text-xs"><div class="p-3 rounded-xl bg-[#0d1520] border border-[#243447] space-y-1"><div class="flex justify-between"><span class="text-bx-muted">User</span><span id="set-user-name">Guest</span></div><div class="flex justify-between"><span class="text-bx-muted">Balance</span><span id="set-user-bal" class="text-[#00e701]">₹0.00</span></div><div class="flex justify-between"><span class="text-bx-muted">Vault</span><span id="set-user-vault">₹0.00</span></div><div class="flex justify-between"><span class="text-bx-muted">Ref</span><span id="set-user-ref" class="text-amber-400">—</span></div></div><form onsubmit="return handleChangePassword(event);" class="space-y-2"><input id="set-pw-current" type="password" placeholder="Current password" class="w-full px-3 py-2 rounded-xl bg-[#0d1520] border border-[#243447]" /><input id="set-pw-new" type="password" placeholder="New password" class="w-full px-3 py-2 rounded-xl bg-[#0d1520] border border-[#243447]" /><input id="set-pw-confirm" type="password" placeholder="Confirm password" class="w-full px-3 py-2 rounded-xl bg-[#0d1520] border border-[#243447]" /><button type="submit" class="w-full py-2.5 rounded-xl bg-[#1677ff] font-extrabold">Update Password</button></form></div><div id="spanel-game" class="hidden space-y-2 text-xs"><div class="p-3 rounded-xl bg-[#0d1520] border border-[#243447] flex justify-between"><span>Sound</span><input id="set-sound-toggle" type="checkbox" checked onchange="saveUserPreferences()" /></div><div class="p-3 rounded-xl bg-[#0d1520] border border-[#243447] flex justify-between"><span>Games</span><span id="set-game-count" class="text-[#00e701] font-black">0</span></div></div><div id="spanel-more" class="hidden grid grid-cols-2 gap-2 text-xs"><button type="button" onclick="setVaultPinPrompt()" class="py-2.5 rounded-xl bg-[#0d1520] border border-[#243447]">Set Vault PIN</button><button type="button" onclick="resetLocalGameCache()" class="py-2.5 rounded-xl bg-[#0d1520] border border-red-500/40 text-red-300">Reset Cache</button></div></div></div>
-  <div id="auth-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4 modal-backdrop"><div class="w-full max-w-sm rounded-2xl bg-[#16202c] border border-[#243447] p-5 space-y-4"><div class="flex justify-between"><h3 class="text-base font-extrabold">BetX Account</h3><button type="button" onclick="closeModal('auth-modal')" class="text-bx-muted text-2xl">&times;</button></div><div class="grid grid-cols-2 bg-[#0d1520] p-1 rounded-full"><button type="button" id="atab-signin" onclick="switchAuthTab('signin')" class="py-1.5 rounded-full text-xs font-bold bg-[#1c2a3a]">Sign In</button><button type="button" id="atab-register" onclick="switchAuthTab('register')" class="py-1.5 rounded-full text-xs font-semibold text-bx-muted">Register</button></div><form id="auth-form-signin" onsubmit="return handleSignIn(event);" class="space-y-3"><input id="signin-username" type="text" placeholder="Email or Username" class="w-full px-3 py-2.5 rounded-xl bg-[#1c2a3a] border border-[#243447] text-xs" /><input id="signin-password" type="password" placeholder="Password" class="w-full px-3 py-2.5 rounded-xl bg-[#1c2a3a] border border-[#243447] text-xs" /><button type="submit" class="w-full py-2.5 rounded-xl bg-[#1677ff] text-xs font-extrabold">Sign In</button><button type="button" onclick="submitDemoLogin()" class="w-full py-2.5 rounded-xl bg-[#00e701] text-black text-xs font-extrabold">Instant Demo (₹10,000)</button></form><form id="auth-form-register" onsubmit="return handleRegister(event);" class="hidden space-y-3"><input id="reg-username" type="text" placeholder="Email or Username" class="w-full px-3 py-2.5 rounded-xl bg-[#1c2a3a] border border-[#243447] text-xs" /><input id="reg-password" type="password" placeholder="Password" class="w-full px-3 py-2.5 rounded-xl bg-[#1c2a3a] border border-[#243447] text-xs" /><input id="reg-confirm" type="password" placeholder="Confirm Password" class="w-full px-3 py-2.5 rounded-xl bg-[#1c2a3a] border border-[#243447] text-xs" /><input id="reg-ref" type="text" placeholder="Referral Code (Optional)" class="w-full px-3 py-2.5 rounded-xl bg-[#1c2a3a] border border-[#243447] text-xs uppercase" /><button type="submit" class="w-full py-2.5 rounded-xl bg-[#00e701] text-black text-xs font-extrabold">Create Account</button></form></div></div>
+  <div id="auth-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4 modal-backdrop"><div class="w-full max-w-sm rounded-2xl bg-[#16202c] border border-[#243447] p-5 space-y-4"><div class="flex justify-between"><h3 class="text-base font-extrabold">BetX Account</h3><button type="button" onclick="closeModal('auth-modal')" class="text-bx-muted text-2xl">&times;</button></div><div class="grid grid-cols-2 bg-[#0d1520] p-1 rounded-full"><button type="button" id="atab-signin" onclick="switchAuthTab('signin')" class="py-1.5 rounded-full text-xs font-bold bg-[#1c2a3a]">Sign In</button><button type="button" id="atab-register" onclick="switchAuthTab('register')" class="py-1.5 rounded-full text-xs font-semibold text-bx-muted">Register</button></div><form id="auth-form-signin" onsubmit="return handleSignIn(event);" class="space-y-3"><input id="signin-username" type="email" required placeholder="Email (same as Flowx P2P)" class="w-full px-3 py-2.5 rounded-xl bg-[#1c2a3a] border border-[#243447] text-xs" /><input id="signin-password" type="password" required minlength="6" placeholder="Password (6+ chars)" class="w-full px-3 py-2.5 rounded-xl bg-[#1c2a3a] border border-[#243447] text-xs" /><button type="submit" class="w-full py-2.5 rounded-xl bg-[#1677ff] text-xs font-extrabold">Sign In</button><button type="button" onclick="submitDemoLogin()" class="w-full py-2.5 rounded-xl bg-[#00e701] text-black text-xs font-extrabold">Instant Demo (₹10,000)</button></form><form id="auth-form-register" onsubmit="return handleRegister(event);" class="hidden space-y-3"><input id="reg-username" type="email" required placeholder="Email (same as Flowx P2P)" class="w-full px-3 py-2.5 rounded-xl bg-[#1c2a3a] border border-[#243447] text-xs" /><input id="reg-password" type="password" required minlength="6" placeholder="Password (6+ chars)" class="w-full px-3 py-2.5 rounded-xl bg-[#1c2a3a] border border-[#243447] text-xs" /><input id="reg-confirm" type="password" required minlength="6" placeholder="Confirm Password" class="w-full px-3 py-2.5 rounded-xl bg-[#1c2a3a] border border-[#243447] text-xs" /><input id="reg-ref" type="text" placeholder="Referral Code (Optional)" class="w-full px-3 py-2.5 rounded-xl bg-[#1c2a3a] border border-[#243447] text-xs uppercase" /><button type="submit" class="w-full py-2.5 rounded-xl bg-[#00e701] text-black text-xs font-extrabold">Create Account</button></form></div></div>
   <div id="gift-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4 modal-backdrop"><div class="w-full max-w-sm rounded-2xl bg-[#16202c] border border-[#243447] p-5 space-y-3"><div class="flex justify-between"><h3 class="text-base font-extrabold">Redeem Gift Code</h3><button type="button" onclick="closeModal('gift-modal')" class="text-bx-muted text-2xl">&times;</button></div><input id="gift-code-input" type="text" oninput="this.value=this.value.toUpperCase();" class="w-full px-3 py-2.5 rounded-xl bg-[#1c2a3a] border border-[#243447] text-sm font-extrabold uppercase" /><button type="button" onclick="redeemGiftCode()" class="w-full py-2.5 rounded-xl bg-[#00e701] text-black text-xs font-extrabold">Redeem</button><div id="gift-quick-codes" class="hidden grid-cols-2 gap-1.5"></div></div></div>
   <div id="vault-modal" class="fixed inset-0 z-[106] hidden items-center justify-center p-4 modal-backdrop"><div class="w-full max-w-sm rounded-2xl bg-[#16202c] border border-[#243447] p-5 space-y-4"><div class="flex justify-between"><h3 class="text-base font-extrabold">Vault</h3><button type="button" onclick="closeModal('vault-modal')" class="text-bx-muted text-2xl">&times;</button></div><div class="grid grid-cols-2 bg-[#0d1520] p-1 rounded-full"><button type="button" id="vtab-deposit" onclick="switchVaultTab('deposit')" class="py-2 rounded-full text-xs font-bold bg-[#1c2a3a]">Deposit</button><button type="button" id="vtab-withdraw" onclick="switchVaultTab('withdraw')" class="py-2 rounded-full text-xs font-semibold text-bx-muted">Withdraw</button></div><div class="text-xs text-bx-muted">Play: <span id="vault-source-balance" class="text-white">₹0.00</span> • <span id="vault-sub-balance">Vault: ₹0.00</span></div><input id="vault-amount" type="number" class="w-full px-3 py-2.5 rounded-xl bg-[#0d1520] border border-[#243447] text-xs font-bold" /><button type="button" id="vault-submit-btn" onclick="submitVaultAction()" class="w-full py-3 rounded-xl bg-[#1677ff] text-xs font-extrabold">Deposit to Vault</button></div></div>
   <div id="modal-aviator" class="fixed inset-0 z-[110] hidden items-center justify-center p-4 modal-backdrop"><div class="w-full max-w-sm rounded-2xl bg-[#16202c] border border-[#243447] overflow-hidden"><div class="px-4 py-3 grad-aviator flex justify-between"><div class="font-black text-sm">✈️ AVIATOR CRASH</div><button type="button" onclick="closeGame('aviator')" class="text-2xl">&times;</button></div><div class="p-4 space-y-4"><div class="h-44 rounded-xl bg-[#0d1520] flex flex-col items-center justify-center"><div id="aviator-mult" class="text-4xl font-black">1.00x</div></div><div class="flex gap-2"><input id="aviator-bet" type="number" value="100" class="flex-1 px-3 py-2 rounded-xl bg-[#1c2a3a] text-sm font-bold" /><button type="button" id="aviator-action-btn" onclick="aviatorAction()" class="px-5 py-2.5 rounded-xl bg-[#1677ff] text-xs font-extrabold">Place Bet</button></div></div></div></div>
@@ -339,7 +339,7 @@
       messagingSenderId: "991569860443",
       appId: "1:991569860443:web:f6a2eed26a7b1de9e5ec7e"
     };
-    var STATE_PREFIX = 'betx_state_', SESSION_KEY = 'betx_session', USERS_KEY = 'betx_users', PENDING_KEY = 'betx_pending_deposits', GAMES_KEY = 'betx_custom_games', CATS_KEY = 'betx_game_categories', SETTINGS_KEY = 'betx_admin_settings', RISK_KEY = 'betx_risk_control', LIVE_BETS_KEY = 'betx_live_bets', GATEWAYS_KEY = 'betx_payment_gateways';
+    var STATE_PREFIX = 'betx_state_', SESSION_KEY = 'betx_session', USERS_KEY = 'betx_users', PENDING_KEY = 'betx_pending_deposits', GAMES_KEY = 'betx_custom_games', CATS_KEY = 'betx_game_categories', RISK_KEY = 'betx_risk_control', LIVE_BETS_KEY = 'betx_live_bets', GATEWAYS_KEY = 'betx_payment_gateways';
     var fbApp = null, fbRtdb = null, fbAuth = null, isCloudSync = false, customGamesCache = [], gatewaysCache = [], adminGiftCodesCache = {}, refListenerRef = null, refListenerCb = null, userWalletListenerRef = null, userWalletListenerCb = null, userReqListenerRef = null, userReqListenerCb = null, vaultMode = 'deposit', depositMode = 'local', processedBetEvents = {}, betxAckedEvents = {}, pendingDepositProofData = '', pendingDepositProofName = '', lastSubmittedProofName = '', frameSyncTimer = null, storageListenerBound = false;
     var balance = 0, vaultBalance = 0, isLoggedIn = false, currentUsername = 'Player', currentAuthUid = '', transactions = [], betHistory = [], redeemedCodes = [], creditedRefIds = [], activeCategory = 'all', allGamesCategory = 'all';
 
@@ -546,37 +546,93 @@
 
     function openAuthModal(t) { switchAuthTab(t); openModal('auth-modal'); }
     function switchAuthTab(t) { var isIn = t !== 'register'; document.getElementById('auth-form-signin').classList.toggle('hidden', !isIn); document.getElementById('auth-form-register').classList.toggle('hidden', isIn); }
+
     async function handleSignIn(e) {
       e.preventDefault();
-      var u = document.getElementById('signin-username').value.trim();
-      var p = document.getElementById('signin-password').value;
-      if (!u || !p) return false;
+      var email = String((document.getElementById('signin-username') && document.getElementById('signin-username').value) || '').trim();
+      var pass = String((document.getElementById('signin-password') && document.getElementById('signin-password').value) || '');
+
+      if (!email || email.indexOf('@') === -1 || pass.length < 6) {
+        showToast('Enter a valid email and 6+ character password.', 'error');
+        return false;
+      }
+      if (!fbAuth) {
+        showToast('Firebase Auth is not initialized.', 'error');
+        return false;
+      }
+
       try {
-        if (fbAuth && u.indexOf('@') !== -1) {
-          await fbAuth.signInWithEmailAndPassword(u, p);
-          closeModal('auth-modal');
-          showToast('Signed in!', 'success');
-          return false;
-        }
-      } catch (ex) { showToast(ex.message, 'error'); return false; }
-      var users = getUsers(), k = u.toLowerCase();
-      if (!users[k] || users[k].password !== p) { showToast('Invalid login', 'error'); return false; }
-      isLoggedIn = true; currentUsername = users[k].username || u; localStorage.setItem(SESSION_KEY, currentUsername); loadStateForUser(currentUsername); startUserWalletSync(); updateUI(); closeModal('auth-modal'); return false;
-    }
-    async function handleRegister(e) {
-      e.preventDefault();
-      var u = document.getElementById('reg-username').value.trim(), p = document.getElementById('reg-password').value, c = document.getElementById('reg-confirm').value;
-      if (u.length < 3 || p.length < 6 || p !== c) { showToast('Use valid email and 6+ char password.', 'error'); return false; }
-      try {
-        if (fbAuth && u.indexOf('@') !== -1) {
-          await fbAuth.createUserWithEmailAndPassword(u, p);
-          closeModal('auth-modal');
-          showToast('Account created!', 'success');
-          return false;
-        }
-      } catch (ex) { showToast(ex.message, 'error'); return false; }
+        var cred = await fbAuth.signInWithEmailAndPassword(email, pass);
+        currentAuthUid = cred.user.uid;
+        currentUsername = cred.user.email || email;
+        isLoggedIn = true;
+        localStorage.setItem(SESSION_KEY, currentUsername);
+        loadStateForUser(currentAuthUid);
+        startUserWalletSync();
+        updateUI();
+        closeModal('auth-modal');
+        showToast('Signed in!', 'success');
+      } catch (ex) {
+        showToast(ex && ex.message ? ex.message : 'Sign-in failed.', 'error');
+      }
       return false;
     }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      var email = String((document.getElementById('reg-username') && document.getElementById('reg-username').value) || '').trim();
+      var pass = String((document.getElementById('reg-password') && document.getElementById('reg-password').value) || '');
+      var confirm = String((document.getElementById('reg-confirm') && document.getElementById('reg-confirm').value) || '');
+
+      if (!email || email.indexOf('@') === -1) {
+        showToast('Use a valid email address so P2P and Casino share one account.', 'error');
+        return false;
+      }
+      if (pass.length < 6 || pass !== confirm) {
+        showToast('Password must be 6+ characters and match.', 'error');
+        return false;
+      }
+      if (!fbAuth) {
+        showToast('Firebase Auth is not initialized.', 'error');
+        return false;
+      }
+
+      try {
+        var cred = await fbAuth.createUserWithEmailAndPassword(email, pass);
+        var uid = cred.user.uid;
+        currentAuthUid = uid;
+        currentUsername = cred.user.email || email;
+        isLoggedIn = true;
+        balance = 0;
+        vaultBalance = 0;
+        transactions = [];
+        betHistory = [];
+        redeemedCodes = [];
+        creditedRefIds = [];
+
+        localStorage.setItem(SESSION_KEY, currentUsername);
+        saveUserState();
+
+        if (isCloudSync && fbRtdb) {
+          await fbRtdb.ref('users/' + uid).set({
+            uid: uid,
+            email: currentUsername,
+            username: currentUsername.split('@')[0],
+            balance: 0,
+            createdAt: Date.now()
+          }).catch(function () {});
+        }
+
+        startUserWalletSync();
+        updateUI();
+        closeModal('auth-modal');
+        showToast('Account created and linked to Flowx P2P!', 'success');
+      } catch (ex) {
+        showToast(ex && ex.message ? ex.message : 'Account creation failed.', 'error');
+      }
+      return false;
+    }
+
     function submitDemoLogin() { currentAuthUid = ''; isLoggedIn = true; currentUsername = 'DemoPlayer'; localStorage.setItem(SESSION_KEY, currentUsername); loadStateForUser(currentUsername); if (balance < 100) balance = 10000; try { saveUserState(); } catch (e) {} updateUI(); closeModal('auth-modal'); }
     function logoutUser() { clearInterval(frameSyncTimer); try { saveUserState(); } catch (e) {} if (userWalletListenerRef && userWalletListenerCb) { userWalletListenerRef.off('value', userWalletListenerCb); userWalletListenerRef = null; userWalletListenerCb = null; } if (userReqListenerRef && userReqListenerCb) { userReqListenerRef.off('value', userReqListenerCb); userReqListenerRef = null; userReqListenerCb = null; } if (fbAuth && fbAuth.currentUser) fbAuth.signOut().catch(function () {}); currentAuthUid = ''; isLoggedIn = false; currentUsername = 'Player'; balance = 0; localStorage.removeItem(SESSION_KEY); switchView('lobby'); updateUI(); }
     function handleBalanceClick() { if (!isLoggedIn) openAuthModal('signin'); else switchView('wallet'); }
