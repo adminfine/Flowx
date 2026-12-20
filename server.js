@@ -126,7 +126,6 @@ app.post("/api/p2p/offers", async (req, res) => {
         lockedWithdrawalBalance: Number((Number(cur.lockedWithdrawalBalance || 0) + points).toFixed(2))
       };
     });
-
     if (!tx.committed) {
       return res.status(400).json({ ok: false, error: "Insufficient available P2P balance." });
     }
