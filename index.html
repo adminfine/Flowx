@@ -3,71 +3,137 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BetX P2P — Live Trading</title>
+  <title>Flowx / BetX P2P</title>
   <style>
-    :root { --bg:#0b0f17; --card:#131823; --line:#1f2937; --text:#f3f4f6; --muted:#9ca3af; --green:#10b981; --red:#ef4444; --amber:#f59e0b; }
+    :root { --bg:#070a10; --card:#101521; --line:#1f2937; --text:#f3f4f6; --muted:#94a3b8; --green:#10b981; --red:#ef4444; --amber:#f59e0b; --blue:#3b82f6; }
     * { box-sizing:border-box; }
-    body { margin:0; padding:16px 12px; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; }
+    body { margin:0; padding:14px 12px 40px; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; }
     .wrap { max-width:540px; margin:0 auto; }
-    .tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
-    .tab { padding:11px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--muted); font-weight:700; cursor:pointer; }
-    .tab.active-buyer { border-color:var(--green); color:#34d399; }
-    .tab.active-seller { border-color:var(--red); color:#f87171; }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:15px; margin-bottom:12px; }
+    .topbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+    .brand { font-size:18px; font-weight:800; letter-spacing:-0.3px; }
+    .brand span { color:var(--green); }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+    .wallet { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .stat { background:#0b0f18; border:1px solid var(--line); border-radius:10px; padding:10px; }
+    .stat .lbl { font-size:11px; color:var(--muted); text-transform:uppercase; }
+    .stat .val { font-size:18px; font-weight:800; margin-top:4px; }
+    .tabs { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-bottom:12px; }
+    .tab { padding:10px 6px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--muted); font-size:12px; font-weight:700; cursor:pointer; }
+    .tab.active-buy { border-color:var(--green); color:#34d399; }
+    .tab.active-sell { border-color:var(--red); color:#f87171; }
+    .tab.active-ord { border-color:var(--blue); color:#60a5fa; }
     input, select, button { width:100%; margin-top:8px; padding:10px 12px; border-radius:10px; font-size:13px; }
-    input, select { background:#0d121c; border:1px solid #374151; color:var(--text); }
-    .box { margin-top:10px; padding:11px; border-radius:10px; background:#0d121c; border:1px solid var(--line); font-size:13px; }
+    input, select { background:#0b0f18; border:1px solid #334155; color:var(--text); }
+    button { border:none; font-weight:700; cursor:pointer; }
+    .btn-green { background:var(--green); color:#052e16; }
+    .btn-red { background:var(--red); color:#fff; }
+    .btn-ghost { background:#1e293b; color:var(--text); }
+    .btn-sm { width:auto; margin:0; padding:6px 12px; font-size:12px; }
+    .pills { display:flex; gap:6px; margin-top:8px; }
+    .pill { width:auto; margin:0; padding:5px 12px; font-size:11px; background:#0b0f18; color:var(--muted); border:1px solid var(--line); border-radius:20px; }
+    .pill.active { border-color:var(--green); color:#34d399; }
+    .box { margin-top:10px; padding:11px; border-radius:10px; background:#0b0f18; border:1px solid var(--line); font-size:13px; }
     .row { display:flex; justify-content:space-between; padding:3px 0; }
-    .btn-sell { border:none; background:var(--red); color:#fff; font-weight:700; cursor:pointer; }
-    .btn-buy { border:none; background:var(--green); color:#052e16; font-weight:700; cursor:pointer; width:auto; padding:8px 16px; margin-top:0; }
-    .offer { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 0; border-bottom:1px solid var(--line); }
-    .offer:last-child { border-bottom:none; }
+    .item { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 0; border-bottom:1px solid var(--line); }
+    .item:last-child { border-bottom:none; }
     .meta { font-size:12px; color:var(--muted); margin-top:3px; }
+    .badge { display:inline-block; padding:2px 7px; border-radius:6px; font-size:10px; font-weight:700; text-transform:uppercase; }
+    .b-pend { background:#451a03; color:#fbbf24; }
+    .b-ok { background:#064e3b; color:#34d399; }
+    .b-no { background:#450a0a; color:#f87171; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <input id="apiBase" value="https://YOUR-SERVICE.onrender.com" style="margin-top:0;margin-bottom:10px;" />
-
-    <div class="tabs">
-      <button id="tBuyer" class="tab active-buyer" onclick="switchTab('buyer')">Buy Points</button>
-      <button id="tSeller" class="tab" onclick="switchTab('seller')">Sell / Withdraw</button>
+    <div class="topbar">
+      <div class="brand">Flowx<span>P2P</span></div>
+      <button id="logoutBtn" class="btn-ghost btn-sm" style="display:none;" onclick="logout()">Logout</button>
     </div>
 
-    <!-- BUYER VIEW: NO 3% FEE SHOWN -->
-    <div id="buyerBox" class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <strong>Live Offers</strong>
-        <input id="buyerUid" value="buyer_01" style="width:130px;margin-top:0;" placeholder="Buyer UID" />
+    <!-- AUTH SCREEN -->
+    <div id="authCard" class="card">
+      <strong>Login or Create Account</strong>
+      <div class="meta">Sign in to trade P2P points securely with your own wallet.</div>
+      <input id="authEmail" type="email" placeholder="Email address" />
+      <input id="authPass" type="password" placeholder="Password (min 6 chars)" />
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button class="btn-green" onclick="authAction('login')">Login</button>
+        <button class="btn-ghost" onclick="authAction('signup')">Sign Up</button>
       </div>
-      <div id="liveFeed" class="meta" style="margin-top:10px;">Syncing live offers...</div>
+      <div id="authMsg" class="meta" style="color:var(--red);"></div>
     </div>
 
-    <!-- SELLER VIEW: 3% PLATFORM FEE CLEARLY SHOWN -->
-    <div id="sellerBox" class="card" style="display:none;">
-      <strong>Sell Points & Withdraw</strong>
-      <input id="sellerUid" value="seller_01" placeholder="Seller UID" />
-      <select id="sellerRail" onchange="calcSeller()">
-        <option value="inr">INR (UPI / Bank — 1 pt = ₹1)</option>
-        <option value="usdt">BEP-20 USDT (100 pts = 1 USDT)</option>
-      </select>
-      <input id="sellerPts" type="number" min="100" step="50" value="1000" placeholder="Points to sell" oninput="calcSeller()" />
-      <input id="sellerDest" placeholder="Your UPI / Bank or 0x... BEP-20 address" />
-
-      <div class="box">
-        <div class="row"><span>Withdrawal Value</span><strong id="sGross">₹1,000.00</strong></div>
-        <div class="row"><span>Platform Fee (3%)</span><strong id="sFee" style="color:var(--amber);">-₹30.00</strong></div>
-        <div class="row"><span>Net Payout Received</span><strong id="sNet" style="color:var(--green);">₹970.00</strong></div>
+    <!-- APP SHELL (SHOWN AFTER LOGIN) -->
+    <div id="appShell" style="display:none;">
+      <div class="card">
+        <div class="meta" id="whoami" style="margin-bottom:8px;"></div>
+        <div class="wallet">
+          <div class="stat">
+            <div class="lbl">Available Balance</div>
+            <div class="val" id="balAvail" style="color:var(--green);">0 pts</div>
+          </div>
+          <div class="stat">
+            <div class="lbl">Locked in Escrow</div>
+            <div class="val" id="balLock" style="color:var(--amber);">0 pts</div>
+          </div>
+        </div>
       </div>
 
-      <button class="btn-sell" onclick="postOffer()">Lock Points & Request Withdrawal</button>
-      <div id="sellerMsg" class="meta"></div>
+      <div class="tabs">
+        <button id="tBuy" class="tab active-buy" onclick="switchTab('buy')">Buy Points</button>
+        <button id="tSell" class="tab" onclick="switchTab('sell')">Sell / Withdraw</button>
+        <button id="tOrd" class="tab" onclick="switchTab('ord')">My Orders</button>
+      </div>
+
+      <!-- BUYER VIEW: 0% FEE SHOWN -->
+      <div id="buyBox" class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>Live Offers</strong>
+          <span class="meta" id="offerCount">0 open</span>
+        </div>
+        <div class="pills">
+          <button class="pill active" onclick="setRail('all', this)">All</button>
+          <button class="pill" onclick="setRail('inr', this)">INR</button>
+          <button class="pill" onclick="setRail('usdt', this)">USDT</button>
+        </div>
+        <div id="liveFeed" class="meta" style="margin-top:10px;">Syncing live offers...</div>
+      </div>
+
+      <!-- SELLER VIEW: 3% FEE CLEARLY SHOWN -->
+      <div id="sellBox" class="card" style="display:none;">
+        <strong>Sell Points & Withdraw</strong>
+        <select id="sellerRail" onchange="calcSeller()">
+          <option value="inr">INR (UPI / Bank — 1 pt = ₹1)</option>
+          <option value="usdt">BEP-20 USDT (100 pts = 1 USDT)</option>
+        </select>
+        <input id="sellerPts" type="number" min="100" step="50" value="1000" placeholder="Points to sell" oninput="calcSeller()" />
+        <input id="sellerDest" placeholder="Your UPI / Bank or 0x... BEP-20 address" />
+
+        <div class="box">
+          <div class="row"><span>Withdrawal Value</span><strong id="sGross">₹1,000.00</strong></div>
+          <div class="row"><span>Platform Fee (3%)</span><strong id="sFee" style="color:var(--amber);">-₹30.00</strong></div>
+          <div class="row"><span>Net Payout Received</span><strong id="sNet" style="color:var(--green);">₹970.00</strong></div>
+        </div>
+
+        <button class="btn-red" onclick="postOffer()">Lock Points & Request Withdrawal</button>
+        <div id="sellerMsg" class="meta"></div>
+      </div>
+
+      <!-- MY ORDERS TAB -->
+      <div id="ordBox" class="card" style="display:none;">
+        <strong>My Trade History</strong>
+        <div id="myOrders" class="meta" style="margin-top:8px;">No orders yet.</div>
+      </div>
     </div>
   </div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    // REPLACE WITH YOUR LIVE RENDER URL (no trailing slash)
+    const API_BASE = "https://YOUR-SERVICE.onrender.com";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBJJtGTtvfEHgfwdDwmtCgZUwu_f5Ljf6s",
@@ -79,14 +145,44 @@
       appId: "1:991569860443:web:f6a2eed26a7b1de9e5ec7e"
     };
 
-    const db = getDatabase(initializeApp(firebaseConfig));
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    let currentUser = null;
+    let railFilter = "all";
+    let allOffers = [];
+
+    window.authAction = async (mode) => {
+      const email = document.getElementById("authEmail").value.trim();
+      const pass = document.getElementById("authPass").value;
+      const msg = document.getElementById("authMsg");
+      msg.textContent = "";
+      try {
+        if (mode === "signup") await createUserWithEmailAndPassword(auth, email, pass);
+        else await signInWithEmailAndPassword(auth, email, pass);
+      } catch (e) {
+        msg.textContent = e.message;
+      }
+    };
+
+    window.logout = () => signOut(auth);
 
     window.switchTab = (t) => {
-      document.getElementById("buyerBox").style.display = t === "buyer" ? "block" : "none";
-      document.getElementById("sellerBox").style.display = t === "seller" ? "block" : "none";
-      document.getElementById("tBuyer").className = "tab" + (t === "buyer" ? " active-buyer" : "");
-      document.getElementById("tSeller").className = "tab" + (t === "seller" ? " active-seller" : "");
-      if (t === "seller") calcSeller();
+      document.getElementById("buyBox").style.display = t === "buy" ? "block" : "none";
+      document.getElementById("sellBox").style.display = t === "sell" ? "block" : "none";
+      document.getElementById("ordBox").style.display = t === "ord" ? "block" : "none";
+      document.getElementById("tBuy").className = "tab" + (t === "buy" ? " active-buy" : "");
+      document.getElementById("tSell").className = "tab" + (t === "sell" ? " active-sell" : "");
+      document.getElementById("tOrd").className = "tab" + (t === "ord" ? " active-ord" : "");
+      if (t === "sell") calcSeller();
+    };
+
+    window.setRail = (r, btn) => {
+      railFilter = r;
+      document.querySelectorAll(".pill").forEach((p) => p.classList.remove("active"));
+      btn.classList.add("active");
+      renderOffers();
     };
 
     window.calcSeller = () => {
@@ -102,58 +198,100 @@
       document.getElementById("sNet").textContent = fmt(net);
     };
 
-    // Real-time listener: Seller offers auto-show to Buyer
-    onValue(ref(db, "p2p_offers"), (snap) => {
-      const offers = Object.values(snap.val() || {}).filter((o) => o && o.status === "open");
+    function renderOffers() {
+      const list = allOffers.filter((o) => o && o.status === "open" && (railFilter === "all" || o.rail === railFilter));
+      document.getElementById("offerCount").textContent = `${list.length} open`;
       const el = document.getElementById("liveFeed");
-      if (!offers.length) {
-        el.innerHTML = "No open offers right now.";
-        return;
-      }
-      el.innerHTML = offers.map((o) => {
+      if (!list.length) { el.innerHTML = "No open offers right now."; return; }
+      el.innerHTML = list.map((o) => {
         const unit = o.rail === "usdt" ? " USDT" : " INR";
         return `
-          <div class="offer">
+          <div class="item">
             <div>
               <strong>Get ${Number(o.points).toLocaleString()} pts</strong>
-              <div class="meta">Pay ${o.payAmount}${unit} · ${o.rail.toUpperCase()} · Seller: ${o.sellerUid}</div>
+              <div class="meta">Pay ${o.payAmount}${unit} · ${o.rail.toUpperCase()}</div>
             </div>
-            <button class="btn-buy" onclick="takeOffer('${o.offerId}')">Buy</button>
+            <button class="btn-green btn-sm" onclick="takeOffer('${o.offerId}')">Buy</button>
           </div>
         `;
       }).join("");
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      currentUser = user;
+      document.getElementById("authCard").style.display = user ? "none" : "block";
+      document.getElementById("appShell").style.display = user ? "block" : "none";
+      document.getElementById("logoutBtn").style.display = user ? "block" : "none";
+      if (!user) return;
+
+      document.getElementById("whoami").textContent = `${user.email} · UID: ${user.uid.slice(0, 10)}...`;
+
+      // Live Wallet Balance
+      onValue(ref(db, `wallets/${user.uid}`), (snap) => {
+        const w = snap.val() || {};
+        document.getElementById("balAvail").textContent = `${Number(w.availableBalance || 0).toLocaleString()} pts`;
+        document.getElementById("balLock").textContent = `${Number(w.lockedWithdrawalBalance || 0).toLocaleString()} pts`;
+      });
+
+      // Live Open Offers
+      onValue(ref(db, "p2p_offers"), (snap) => {
+        allOffers = Object.values(snap.val() || {});
+        renderOffers();
+      });
+
+      // My Order History
+      onValue(ref(db, "p2p_orders"), (snap) => {
+        const mine = Object.values(snap.val() || {})
+          .filter((o) => o && (o.buyerUid === user.uid || o.sellerUid === user.uid))
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        const el = document.getElementById("myOrders");
+        if (!mine.length) { el.innerHTML = "No orders yet."; return; }
+        el.innerHTML = mine.map((o) => {
+          const role = o.sellerUid === user.uid ? "SELL" : "BUY";
+          const cls = o.status === "approved" ? "b-ok" : o.status === "rejected" ? "b-no" : "b-pend";
+          const feeLine = role === "SELL" ? ` · Fee: ${o.feeAmount} · Net: ${o.netPayout}` : "";
+          return `
+            <div class="item">
+              <div>
+                <strong>${role} · ${o.points} pts (${o.rail.toUpperCase()})</strong>
+                <div class="meta">${o.orderId}${feeLine}</div>
+              </div>
+              <span class="badge ${cls}">${o.status.replace("_", " ")}</span>
+            </div>
+          `;
+        }).join("");
+      });
     });
 
     window.postOffer = async () => {
-      const base = document.getElementById("apiBase").value.trim().replace(/\/+$/, "");
-      const res = await fetch(`${base}/api/p2p/offers`, {
+      if (!currentUser) return;
+      const msg = document.getElementById("sellerMsg");
+      msg.textContent = "Submitting...";
+      const res = await fetch(`${API_BASE}/api/p2p/offers`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          sellerUid: document.getElementById("sellerUid").value.trim(),
+          sellerUid: currentUser.uid,
           rail: document.getElementById("sellerRail").value,
           points: Number(document.getElementById("sellerPts").value),
           destination: document.getElementById("sellerDest").value.trim()
         })
       });
       const data = await res.json();
-      document.getElementById("sellerMsg").textContent = data.ok
-        ? `Offer ${data.offerId} published live to buyers.`
-        : (data.error || "Failed to publish.");
+      msg.textContent = data.ok ? `Published ${data.offerId}` : (data.error || "Failed");
     };
 
     window.takeOffer = async (offerId) => {
-      const base = document.getElementById("apiBase").value.trim().replace(/\/+$/, "");
-      const buyerUid = document.getElementById("buyerUid").value.trim();
+      if (!currentUser) return;
       const proof = prompt("Enter 12-digit UTR (INR) or 0x... txHash (BEP-20 USDT):");
       if (!proof) return;
-      const res = await fetch(`${base}/api/p2p/offers/${encodeURIComponent(offerId)}/take`, {
+      const res = await fetch(`${API_BASE}/api/p2p/offers/${encodeURIComponent(offerId)}/take`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ buyerUid, proof: proof.trim() })
+        body: JSON.stringify({ buyerUid: currentUser.uid, proof: proof.trim() })
       });
       const data = await res.json();
-      alert(data.ok ? `Order ${data.orderId} submitted for verification.` : (data.error || "Could not claim."));
+      alert(data.ok ? `Order ${data.orderId} submitted.` : (data.error || "Failed"));
     };
 
     calcSeller();
