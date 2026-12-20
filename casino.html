@@ -351,7 +351,11 @@
     function extractGameHtml(g) { if (!g || typeof g !== 'object') return ''; return String(g.html || g.customHtml || g.code || g.iframeHtml || ''); }
     function normalizeGameRecord(key, g) { var item = g || {}, isActive = (item.active !== false && item.enabled !== false && item.status !== 'off'), code = extractGameHtml(item); return Object.assign({ id: item.id || key }, item, { name: item.name || item.title || key, icon: item.icon || item.glyph || '🎮', category: item.category || 'Originals', active: isActive, enabled: isActive, featured: !!item.featured, html: code, customHtml: code }); }
     function makeReferralCode(u) { return 'BETX-' + (String(u || 'PLAYER').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'PLAYER'); }
-    function getCurrentUserKey() { return currentAuthUid ? String(currentAuthUid).trim() : String(currentUsername || '').toLowerCase().trim(); }
+    function getCurrentUserKey() {
+      if (currentAuthUid) return String(currentAuthUid).trim();
+      if (fbAuth && fbAuth.currentUser && fbAuth.currentUser.uid) return String(fbAuth.currentUser.uid).trim();
+      return String(currentUsername || '').toLowerCase().trim();
+    }
     function showToast(msg, type) { var c = document.getElementById('toast-container'); if (!c) return; var cls = type === 'success' ? 'bg-[#0d2417] border-[#00e701]/60 text-[#00e701]' : (type === 'error' ? 'bg-[#261116] border-red-500/60 text-red-200' : (type === 'warning' ? 'bg-[#241c0c] border-amber-500/60 text-amber-200' : 'bg-[#16202c] border-[#243447] text-white')); var el = document.createElement('div'); el.className = 'px-4 py-2.5 rounded-xl border text-xs font-bold shadow-xl ' + cls; el.textContent = msg; c.appendChild(el); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2800); }
     function openModal(id) { var el = document.getElementById(id); if (el) { el.classList.remove('hidden'); el.classList.add('flex'); } }
     function closeModal(id) { var el = document.getElementById(id); if (el) { el.classList.add('hidden'); el.classList.remove('flex'); } if (id === 'qr-zoom-modal') { var zi = document.getElementById('qr-zoom-img'), zc = document.getElementById('qr-zoom-caption'); if (zi) zi.src = ''; if (zc) zc.textContent = ''; } if (id === 'referral-modal' && refListenerRef && refListenerCb) { refListenerRef.off('value', refListenerCb); refListenerRef = null; refListenerCb = null; } }
@@ -396,7 +400,7 @@
       updateUI();
       sendBalanceToGameFrame();
       var key = getCurrentUserKey();
-      if (isLoggedIn && key && !isDemoUser() && isCloudSync && fbRtdb) {
+      if (isLoggedIn && key && !isDemoUser() && isCloudSync && fbRtdb && fbAuth && fbAuth.currentUser) {
         fbRtdb.ref('users/' + key).update({ balance: balance }).catch(function () {});
       }
     }
@@ -599,18 +603,43 @@
       if (!a || isNaN(a) || a <= 0) { showToast('Enter a valid deposit amount.', 'error'); return; }
       if (!isValidUtrOrTxid(u)) { showToast('Deposit denied: enter a valid 12-digit UTR or TxID (6–32 chars).', 'error'); return; }
       if (!pendingDepositProofData) { showToast('Deposit denied: please upload a payment screenshot.', 'error'); return; }
+
       var gwList = (sel && sel._gateways) || getGateways(), gw = gwList[Number((sel && sel.value) || 0)] || gwList[0] || {};
       var net = normalizeGatewayNet(gw);
       var id = 'dep_' + Date.now(), key = getCurrentUserKey();
       var proofToSend = pendingDepositProofData, proofNameToSend = pendingDepositProofName || 'payment-proof.jpg';
-      var req = { id: id, uid: key, type: 'Deposit', username: currentUsername, amount: a, utr: u, ref: u + (net ? ' (' + net + ')' : ''), proof: proofToSend, proofName: proofNameToSend, status: 'Pending', createdAt: Date.now() };
+
+      var req = {
+        id: id,
+        uid: key,
+        type: 'Deposit',
+        username: (fbAuth && fbAuth.currentUser && fbAuth.currentUser.email) || currentUsername,
+        amount: a,
+        utr: u,
+        ref: u + (net ? ' (' + net + ')' : ''),
+        proof: proofToSend,
+        proofName: proofNameToSend,
+        status: 'Pending',
+        createdAt: Date.now()
+      };
+
       transactions = [req].concat(transactions || []).slice(0, 80);
       var q = [req].concat(getPendingQueue() || []).slice(0, 80);
       try { savePendingQueue(q); saveUserState(); } catch (e) {}
+
       if (isCloudSync && fbRtdb && fbAuth && fbAuth.currentUser) {
-        fbRtdb.ref('pendingRequests/' + id).set(req).then(function () { lastSubmittedProofName = proofNameToSend; renderLastProofNote(); showToast('Deposit submitted & synced!', 'success'); }).catch(function (err) { showToast('RTDB blocked: ' + (err && err.message ? err.message : 'check rules'), 'error'); });
+        fbRtdb.ref('pendingRequests/' + id).set(req).then(function () {
+          lastSubmittedProofName = proofNameToSend;
+          renderLastProofNote();
+          showToast('Deposit submitted & synced!', 'success');
+        }).catch(function (err) {
+          showToast('RTDB blocked: ' + (err && err.message ? err.message : 'check rules'), 'error');
+        });
+        fbRtdb.ref('users/' + key + '/transactions/' + id).set(req).catch(function () {});
       } else {
-        lastSubmittedProofName = proofNameToSend; renderLastProofNote(); showToast('Deposit submitted (local mode).', 'success');
+        lastSubmittedProofName = proofNameToSend;
+        renderLastProofNote();
+        showToast('Deposit submitted (local mode).', 'success');
       }
       if (utrEl) utrEl.value = '';
       clearDepositProof();
