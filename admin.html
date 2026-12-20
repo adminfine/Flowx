@@ -3,54 +3,98 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BetX Admin — P2P Approval & 3% Fee Pool</title>
+  <title>Flowx Admin — Dashboard</title>
   <style>
-    :root { --bg:#0b0f17; --card:#131823; --line:#1f2937; --text:#f3f4f6; --muted:#9ca3af; --green:#10b981; --red:#ef4444; --amber:#f59e0b; }
+    :root { --bg:#070a10; --card:#101521; --line:#1f2937; --text:#f3f4f6; --muted:#94a3b8; --green:#10b981; --red:#ef4444; --amber:#f59e0b; }
     * { box-sizing:border-box; }
-    body { margin:0; padding:16px 12px; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; }
-    .wrap { max-width:640px; margin:0 auto; }
+    body { margin:0; padding:14px 12px 40px; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; }
+    .wrap { max-width:680px; margin:0 auto; }
+    .topbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+    .brand { font-size:18px; font-weight:800; }
+    .brand span { color:var(--amber); }
     .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
-    input, select, button { width:100%; margin-top:6px; padding:9px 11px; border-radius:9px; font-size:13px; }
-    input, select { background:#0d121c; border:1px solid #374151; color:var(--text); }
+    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }
+    .stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:11px; }
+    .stat .lbl { font-size:11px; color:var(--muted); }
+    .stat .val { font-size:17px; font-weight:800; margin-top:4px; }
+    input, select, button { width:100%; margin-top:7px; padding:9px 11px; border-radius:9px; font-size:13px; }
+    input, select { background:#0b0f18; border:1px solid #334155; color:var(--text); }
+    button { border:none; font-weight:700; cursor:pointer; }
+    .btn-ok { background:var(--green); color:#052e16; }
+    .btn-no { background:var(--red); color:#fff; }
+    .btn-ghost { background:#1e293b; color:var(--text); }
+    .btn-sm { width:auto; margin:0; padding:6px 12px; font-size:12px; }
+    .tabs { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:8px; }
+    .tab { margin-top:0; background:#0b0f18; color:var(--muted); border:1px solid var(--line); }
+    .tab.active { border-color:var(--amber); color:var(--amber); }
     .row { display:flex; gap:8px; margin-top:8px; }
-    .btn-ok { border:none; background:var(--green); color:#052e16; font-weight:700; cursor:pointer; }
-    .btn-no { border:none; background:var(--red); color:#fff; font-weight:700; cursor:pointer; }
-    .meta { font-size:12px; color:var(--muted); margin-top:4px; }
+    .meta { font-size:12px; color:var(--muted); margin-top:3px; word-break:break-all; }
+    .order { border-top:1px solid var(--line); padding-top:10px; margin-top:10px; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="card">
-      <strong>Admin Connection</strong>
-      <input id="apiBase" value="https://YOUR-SERVICE.onrender.com" />
-      <input id="adminToken" type="password" placeholder="ADMIN_TOKEN" />
+    <div class="topbar">
+      <div class="brand">Flowx <span>Admin</span></div>
+      <button id="logoutBtn" class="btn-ghost btn-sm" style="display:none;" onclick="logout()">Logout</button>
     </div>
 
-    <div class="card">
-      <strong>3% Admin Fee Pool (Your Revenue)</strong>
-      <div class="meta" style="font-size:14px;color:var(--amber);margin:6px 0;">
-        INR Pool: <b id="inrPool">₹0.00</b> · USDT Pool: <b id="usdtPool">0.0000 USDT</b>
+    <!-- ADMIN LOGIN GATE -->
+    <div id="loginCard" class="card">
+      <strong>Admin Sign In</strong>
+      <div class="meta">Restricted to authorized admin account.</div>
+      <input id="adminEmail" type="email" value="shadowmonster007@gmail.com" placeholder="Admin email" />
+      <input id="adminPass" type="password" placeholder="Password" />
+      <button class="btn-ok" onclick="adminLogin()">Sign In</button>
+      <div id="loginMsg" class="meta" style="color:var(--red);"></div>
+    </div>
+
+    <!-- ADMIN DASHBOARD -->
+    <div id="adminShell" style="display:none;">
+      <div class="stats">
+        <div class="stat"><div class="lbl">Pending</div><div class="val" id="stPend">0</div></div>
+        <div class="stat"><div class="lbl">INR Fee Pool</div><div class="val" id="inrPool" style="color:var(--amber);">₹0.00</div></div>
+        <div class="stat"><div class="lbl">USDT Fee Pool</div><div class="val" id="usdtPool" style="color:var(--green);">0.0000</div></div>
       </div>
-      <select id="feePool">
-        <option value="usdtPool">Withdraw from USDT Pool</option>
-        <option value="inrPool">Convert INR Pool → USDT</option>
-      </select>
-      <input id="feeAmt" type="number" placeholder="Amount (USDT or INR)" />
-      <input id="feeRate" type="number" value="92.5" placeholder="USDT/INR Rate (for INR pool)" />
-      <input id="buyerAddr" placeholder="BEP-20 Buyer Address (0x...)" />
-      <input id="manualHash" placeholder="Optional: Manual Trust Wallet txHash" />
-      <button class="btn-ok" onclick="withdrawFees()">Withdraw / Record USDT</button>
-    </div>
 
-    <div class="card">
-      <strong>Pending P2P Orders (Verify & Approve v)</strong>
-      <div id="ordersList" class="meta" style="margin-top:8px;">Listening to Firebase...</div>
+      <div class="card">
+        <strong>Backend Connection</strong>
+        <input id="apiBase" value="https://YOUR-SERVICE.onrender.com" placeholder="https://your-service.onrender.com" />
+        <input id="adminToken" type="password" placeholder="ADMIN_TOKEN (from Render Env)" />
+      </div>
+
+      <div class="card">
+        <strong>Withdraw 3% Admin Fee Pool</strong>
+        <select id="feePool">
+          <option value="usdtPool">Withdraw from USDT Pool</option>
+          <option value="inrPool">Convert INR Pool → USDT</option>
+        </select>
+        <input id="feeAmt" type="number" placeholder="Amount (USDT or INR)" />
+        <input id="feeRate" type="number" value="92.5" placeholder="USDT/INR Rate" />
+        <input id="buyerAddr" placeholder="BEP-20 Address (0x...)" />
+        <input id="manualHash" placeholder="Optional: Manual Trust Wallet txHash" />
+        <button class="btn-ok" onclick="withdrawFees()">Withdraw / Record USDT</button>
+      </div>
+
+      <div class="card">
+        <strong>P2P Orders</strong>
+        <input id="searchOrd" placeholder="Search order ID, UID, or UTR/txHash..." oninput="renderOrders()" />
+        <div class="tabs">
+          <button class="tab active" onclick="setStatus('pending_verification', this)">Pending</button>
+          <button class="tab" onclick="setStatus('approved', this)">Approved</button>
+          <button class="tab" onclick="setStatus('rejected', this)">Rejected</button>
+        </div>
+        <div id="ordersList" class="meta" style="margin-top:8px;">Listening to Firebase...</div>
+      </div>
     </div>
   </div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const ADMIN_EMAIL = "shadowmonster007@gmail.com";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBJJtGTtvfEHgfwdDwmtCgZUwu_f5Ljf6s",
@@ -62,30 +106,84 @@
       appId: "1:991569860443:web:f6a2eed26a7b1de9e5ec7e"
     };
 
-    const db = getDatabase(initializeApp(firebaseConfig));
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
 
-    onValue(ref(db, "admin_fees"), (snap) => {
-      const f = snap.val() || {};
-      document.getElementById("inrPool").textContent = `₹${Number(f.inrPool || 0).toFixed(2)}`;
-      document.getElementById("usdtPool").textContent = `${Number(f.usdtPool || 0).toFixed(4)} USDT`;
-    });
+    let allOrders = [];
+    let statusFilter = "pending_verification";
 
-    onValue(ref(db, "p2p_orders"), (snap) => {
-      const orders = Object.values(snap.val() || {}).filter((o) => o && o.status === "pending_verification");
+    window.adminLogin = async () => {
+      const email = document.getElementById("adminEmail").value.trim().toLowerCase();
+      const pass = document.getElementById("adminPass").value;
+      const msg = document.getElementById("loginMsg");
+      msg.textContent = "";
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+      } catch (e) {
+        msg.textContent = e.message;
+      }
+    };
+
+    window.logout = () => signOut(auth);
+
+    window.setStatus = (s, btn) => {
+      statusFilter = s;
+      document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+      btn.classList.add("active");
+      renderOrders();
+    };
+
+    window.renderOrders = () => {
+      const q = document.getElementById("searchOrd").value.trim().toLowerCase();
+      const pendCount = allOrders.filter((o) => o && o.status === "pending_verification").length;
+      document.getElementById("stPend").textContent = pendCount;
+
+      const filtered = allOrders
+        .filter((o) => o && o.status === statusFilter)
+        .filter((o) => !q || JSON.stringify(o).toLowerCase().includes(q))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
       const el = document.getElementById("ordersList");
-      if (!orders.length) { el.innerHTML = "No pending orders."; return; }
-      el.innerHTML = orders.map((o) => `
-        <div style="border-top:1px solid #1f2937;padding-top:10px;margin-top:10px;">
+      if (!filtered.length) { el.innerHTML = "No matching orders."; return; }
+      el.innerHTML = filtered.map((o) => `
+        <div class="order">
           <strong>${o.orderId} · ${o.rail.toUpperCase()} (${o.points} pts)</strong>
           <div class="meta">Buyer: ${o.buyerUid} → Seller: ${o.sellerUid}</div>
           <div class="meta">Pay: ${o.payAmount} | Seller Fee (3%): ${o.feeAmount} | Seller Net: ${o.netPayout}</div>
           <div class="meta">Dest: ${o.destination} | Proof: <b>${o.proof}</b></div>
-          <div class="row">
-            <button class="btn-ok" onclick="act('${o.orderId}','approve')">Approve v</button>
-            <button class="btn-no" onclick="act('${o.orderId}','reject')">Reject & Refund</button>
-          </div>
+          ${o.status === "pending_verification" ? `
+            <div class="row">
+              <button class="btn-ok" onclick="act('${o.orderId}','approve')">Approve v</button>
+              <button class="btn-no" onclick="act('${o.orderId}','reject')">Reject & Refund</button>
+            </div>` : ""}
         </div>
       `).join("");
+    };
+
+    onAuthStateChanged(auth, (user) => {
+      const isAdmin = user && (user.email || "").toLowerCase() === ADMIN_EMAIL;
+      document.getElementById("loginCard").style.display = isAdmin ? "none" : "block";
+      document.getElementById("adminShell").style.display = isAdmin ? "block" : "none";
+      document.getElementById("logoutBtn").style.display = isAdmin ? "block" : "none";
+      if (!isAdmin) {
+        if (user) {
+          document.getElementById("loginMsg").textContent = "Not an admin account.";
+          signOut(auth);
+        }
+        return;
+      }
+
+      onValue(ref(db, "admin_fees"), (snap) => {
+        const f = snap.val() || {};
+        document.getElementById("inrPool").textContent = `₹${Number(f.inrPool || 0).toFixed(2)}`;
+        document.getElementById("usdtPool").textContent = `${Number(f.usdtPool || 0).toFixed(4)}`;
+      });
+
+      onValue(ref(db, "p2p_orders"), (snap) => {
+        allOrders = Object.values(snap.val() || {});
+        renderOrders();
+      });
     });
 
     window.act = async (orderId, action) => {
