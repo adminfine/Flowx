@@ -35,9 +35,6 @@
     ::-webkit-scrollbar-thumb { background: #243447; border-radius: 9999px; }
     .glass-dock { background: rgba(13, 21, 32, 0.96); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(36, 52, 71, 0.95); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75); }
     .modal-backdrop { background: rgba(5, 9, 15, 0.88); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-    .grad-aviator { background: linear-gradient(155deg, #4b1d36 0%, #8c2328 52%, #c94e16 100%); }
-    .grad-mines { background: linear-gradient(155deg, #4e229e 0%, #2a3fc7 55%, #0e70e8 100%); }
-    .grad-chicken { background: linear-gradient(155deg, #1b4d3e 0%, #6e2f24 55%, #c94a15 100%); }
     .grad-custom { background: linear-gradient(155deg, #1e293b 0%, #1677ff 65%, #0ea5e9 100%); }
     @keyframes rowIn { from { opacity: 0; transform: translateY(-6px); background-color: rgba(22, 119, 255, 0.22); } to { opacity: 1; transform: translateY(0); background-color: transparent; } }
     .wager-new { animation: rowIn 0.35s ease forwards; }
@@ -67,7 +64,6 @@
 
           <div id="account-dropdown" class="hidden absolute right-0 top-[calc(100%+12px)] w-52 rounded-xl bg-[#16202c] border border-[#243447] shadow-2xl py-1.5 z-[120]">
             <div class="w-3 h-3 bg-[#16202c] border-l border-t border-[#243447] rotate-45 absolute -top-[7px] right-2.5 pointer-events-none"></div>
-            <button type="button" onclick="accountMenuAction('profile')" class="w-full px-4 py-2.5 text-left text-sm font-bold text-white hover:bg-[#1c2a3a]">Profile</button>
             <button type="button" onclick="accountMenuAction('wallet')" class="w-full px-4 py-2.5 text-left text-sm font-bold text-white hover:bg-[#1c2a3a]">Wallet</button>
             <a href="./index.html" class="block w-full px-4 py-2.5 text-left text-sm font-bold text-[#00e701] hover:bg-[#1c2a3a]">Flowx P2P Trade</a>
             <button type="button" onclick="accountMenuAction('vault')" class="w-full px-4 py-2.5 text-left text-sm font-bold text-white hover:bg-[#1c2a3a]">Vault</button>
@@ -291,12 +287,12 @@
     var FLOWX_API_BASE = "https://YOUR-SERVICE.onrender.com".replace(/\/+$/, "");
     var FIREBASE_CONFIG = {
       apiKey: "AIzaSyBJJtGTtvfEHgfwdDwmtCgZUwu_f5Ljf6s",
-  authDomain: "flowx-fc0bf.firebaseapp.com",
-  databaseURL: "https://flowx-fc0bf-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "flowx-fc0bf",
-  storageBucket: "flowx-fc0bf.firebasestorage.app",
-  messagingSenderId: "991569860443",
-  appId: "1:991569860443:web:f6a2eed26a7b1de9e5ec7e"
+      authDomain: "flowx-fc0bf.firebaseapp.com",
+      databaseURL: "https://flowx-fc0bf-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "flowx-fc0bf",
+      storageBucket: "flowx-fc0bf.firebasestorage.app",
+      messagingSenderId: "991569860443",
+      appId: "1:991569860443:web:f6a2eed26a7b1de9e5ec7e"
     };
 
     var DEFAULT_GAMES = [
@@ -305,7 +301,6 @@
       { id: 'chicken_road', name: 'Chicken Road', icon: '🐔', category: 'Instant Win', active: true, featured: false, html: '' }
     ];
 
-    var GAMES_KEY = 'betx_custom_games', CATS_KEY = 'betx_game_categories', GATEWAYS_KEY = 'betx_payment_gateways', RISK_KEY = 'betx_risk_control';
     var fbApp = null, fbRtdb = null, isCloudSync = false, customGamesCache = [], gatewaysCache = [], adminGiftCodesCache = {};
     var userBalRef = null, userBalCb = null, userTxRef = null, userTxCb = null;
     var balance = 0, vaultBalance = 0, isDemo = false, currentUser = null, transactions = [], betHistory = [], redeemedCodes = [];
@@ -592,7 +587,10 @@
         fbRtdb.ref('betx/gateways').on('value', function (s) { if (Array.isArray(s.val())) { gatewaysCache = s.val(); populateGatewayDropdown(); } });
         fbRtdb.ref('betx/giftCodes').on('value', function (s) { adminGiftCodesCache = s.val() || {}; renderGiftCodes(); });
         fbRtdb.ref('announcement').on('value', function (s) { var a = s.val() || {}, el = document.getElementById('announcement-banner'); if (a.active && a.text) { el.textContent = a.text; el.classList.remove('hidden'); } else el.classList.add('hidden'); });
-        fbRtdb.ref('settings/maintenance').on('value', function (s) { document.getElementById('maintenance-overlay').classList.toggle('hidden', s.val() === true); });
+        fbRtdb.ref('settings/maintenance').on('value', function (s) {
+          var isMaintenance = s.val() === true;
+          document.getElementById('maintenance-overlay').classList.toggle('hidden', !isMaintenance);
+        });
         firebase.auth().onAuthStateChanged(function (u) {
           currentUser = u;
           if (u) { isDemo = false; bindUserCloudSync(u.uid); }
